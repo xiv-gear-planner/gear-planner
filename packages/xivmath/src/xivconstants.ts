@@ -1,3 +1,5 @@
+
+// TODO remove the above
 import {
     GearAcquisitionSource,
     ItemDisplaySettings,
@@ -5,11 +7,23 @@ import {
     LevelItemInfo,
     LevelStats,
     PartyBonusAmount,
-    RawStatKey,
     RawStats,
     TraitFunc
 } from "./geartypes";
 import {RawBonusStats} from "./xivstats";
+
+export * from "./xiv_stat_constants";
+export type {
+    MateriaStatInfoKey,
+    SpecialStatInfo,
+    SpecialStatKey,
+    StatInfo,
+    StatInfoDecl,
+    StatJobType,
+    StatKey,
+    StatMathType,
+} from "./xiv_stat_types";
+
 
 /**
  * Maximum number of materia slots on any item.
@@ -234,8 +248,6 @@ const STANDARD_DOH: JobDataConst = {
     type: 'DoH',
 } as const;
 
-export const BASE_GP = 400;
-export const BASE_CP = 180;
 
 /**
  * Create a trait applier function for a standard haste trait.
@@ -822,194 +834,6 @@ export function getDefaultDisplaySettings(level: SupportedLevel, job: JobName, i
     return out;
 }
 
-/**
- * Main stats in current version of the game.
- */
-export const MAIN_STATS = ['strength', 'dexterity', 'intelligence', 'mind', 'vitality'] as const satisfies RawStatKey[];
-// TODO: It's hacky to declare hp like this, but oh well.
-/**
- * Substats that are treated as main stats for stat calc purposes.
- */
-export const FAKE_MAIN_STATS = ['determination', 'piety'] as const satisfies RawStatKey[];
-/**
- * Substats that get the substat-specific math treatment.
- */
-export const SPECIAL_SUB_STATS = ['crit', 'dhit', 'spellspeed', 'skillspeed', 'tenacity'] as const satisfies RawStatKey[];
-/**
- * All sub-stats. The type is specified explicitly because ts-json-schema-generator can't infer list concat types.
- */
-export const ALL_COMBAT_SUB_STATS: readonly [...typeof FAKE_MAIN_STATS, ...typeof SPECIAL_SUB_STATS] = [...FAKE_MAIN_STATS, ...SPECIAL_SUB_STATS] as const satisfies RawStatKey[];
-/**
- * All stats
- */
-export const ALL_COMBAT_STATS = [...MAIN_STATS, ...ALL_COMBAT_SUB_STATS] as const;
-
-// TODO: make everything use this
-const statDisplayTmp: RawStatKey[] = ['vitality', ...MAIN_STATS, 'crit', 'dhit', 'determination', 'spellspeed', 'skillspeed', 'piety', 'tenacity'];
-ALL_COMBAT_STATS.forEach(stat => {
-    if (!statDisplayTmp.includes(stat)) {
-        statDisplayTmp.push(stat);
-    }
-});
-
-export const STAT_DISPLAY_ORDER: RawStatKey[] = [...statDisplayTmp];
-
-export const DOH_STATS = ['craftsmanship', 'control', 'cp'] as const satisfies RawStatKey[];
-export const DOL_STATS = ['perception', 'gathering', 'gp'] as const satisfies RawStatKey[];
-
-export const ALL_SUB_STATS = [...ALL_COMBAT_SUB_STATS, ...DOH_STATS, ...DOL_STATS];
-/**
- * Which substats can be granted by materia.
- *
- * If SE ever gives us main stat or vitality materia again, this will need to be updated.
- */
-export const MateriaSubstats: (Exclude<typeof ALL_SUB_STATS[number], 'vitality'>)[] = ['crit', 'dhit', 'determination', 'spellspeed', 'skillspeed', 'piety', 'tenacity', 'cp', 'craftsmanship', 'control', 'gp', 'gathering', 'perception'];
-/**
- * Like MateriaSubstats, but in the order that makes the most sense for auto-fill.
- *
- * SkS/SpS are first because they realistically need to be in order for GCD-targeted auto-fill to work.
- */
-export const DefaultMateriaFillPrio: (Exclude<typeof ALL_SUB_STATS[number], 'vitality'>)[] = ['spellspeed', 'skillspeed', 'crit', 'dhit', 'determination', 'piety', 'tenacity', 'cp', 'craftsmanship', 'control', 'gp', 'gathering', 'perception'];
-export type MateriaSubstat = typeof MateriaSubstats[number];
-
-/**
- * Full display names for every stat
- */
-export const STAT_FULL_NAMES: Record<RawStatKey, string> = {
-    crit: "Critical Hit",
-    defenseMag: "Magic Defense",
-    defensePhys: "Defense",
-    determination: "Determination",
-    dexterity: "Dexterity",
-    dhit: "Direct Hit",
-    hp: "Hit Points",
-    intelligence: "Intelligence",
-    mind: "Mind",
-    piety: "Piety",
-    skillspeed: "Skill Speed",
-    spellspeed: "Spell Speed",
-    strength: "Strength",
-    tenacity: "Tenacity",
-    vitality: "Vitality",
-    wdMag: "Weapon Damage (Magical)",
-    wdPhys: "Weapon Damage (Physical)",
-    weaponDelay: "Auto-Attack Delay",
-    gearHaste: "Gear Haste",
-    extraMainStat: "Extra Main Stat",
-    extraSecondaryStat: "Extra Secondary Stat",
-    control: "Control",
-    cp: "Crafting Points",
-    craftsmanship: "Craftsmanship",
-    gathering: "Gathering",
-    perception: "Perception",
-    gp: "Gathering Points",
-};
-
-/**
- * Abbreviations for every stat
- */
-export const STAT_ABBREVIATIONS: Record<RawStatKey, string> = {
-    crit: "CRT",
-    defenseMag: "MD",
-    defensePhys: "DEF",
-    determination: "DET",
-    dexterity: "DEX",
-    dhit: "DHT",
-    hp: "HP",
-    intelligence: "INT",
-    mind: "MND",
-    piety: "PIE",
-    skillspeed: "SkS",
-    spellspeed: "SpS",
-    strength: "STR",
-    tenacity: "TNC",
-    vitality: "VIT",
-    wdMag: "WDm",
-    wdPhys: "WDp",
-    weaponDelay: "Dly",
-    gearHaste: "Hst",
-    // Game calls these "Main Attribute" and "Secondary Attribute"
-    extraMainStat: "MA",
-    extraSecondaryStat: "SA",
-    control: "Ctr",
-    craftsmanship: "Cms",
-    cp: "CP",
-    gathering: "Gt",
-    perception: "Pc",
-    gp: "GP",
-};
-
-/**
- * Convert from a BaseParam ID to the actual stat.
- *
- * @param id The ID
- * @returns The stat key
- */
-export function statById(id: number): keyof RawStats | undefined {
-    switch (id) {
-        case 1:
-            return "strength";
-        case 2:
-            return "dexterity";
-        case 3:
-            return "vitality";
-        case 4:
-            return "intelligence";
-        case 5:
-            return "mind";
-        case 6:
-            return "piety";
-        case 7:
-            return "hp";
-        case 10:
-            return "gp";
-        case 11:
-            return "cp";
-        case 12:
-            return "wdPhys";
-        case 13:
-            return "wdMag";
-        case 14:
-            return "weaponDelay";
-        case 19:
-            return "tenacity";
-        case 21:
-            return "defensePhys";
-        case 22:
-            return "dhit";
-        case 24:
-            return "defenseMag";
-        case 27:
-            return "crit";
-        case 36:
-            // Eureka Elemental Bonus - not supported yet.
-            return undefined;
-        case 44:
-            return "determination";
-        case 45:
-            return "skillspeed";
-        case 46:
-            return "spellspeed";
-        case 47:
-            return "gearHaste";
-        case 55:
-            return 'extraMainStat';
-        case 56:
-            return 'extraSecondaryStat';
-        case 70:
-            return "craftsmanship";
-        case 71:
-            return "control";
-        case 72:
-            return "gathering";
-        case 73:
-            return "perception";
-        default:
-            return undefined;
-    }
-}
-
-
 export function getLevelStats(level: SupportedLevel) {
     if (level) {
         return LEVEL_STATS[level];
@@ -1077,44 +901,6 @@ export function formatAcquisitionSource(source: GearAcquisitionSource): string |
     return source[0].toUpperCase() + source.substring(1);
 }
 
-/**
- * BLU intelligence stat to weapon damage modifier lookup table in [INT, WD] format
- */
-const BLU_INT_WD = [
-    [0, 12], [9, 13], [10, 14], [11, 15], [12, 16], [13, 18], [14, 20], [16, 21],
-    [17, 22], [18, 23], [19, 24], [20, 26], [21, 27], [23, 28], [24, 29], [26, 30],
-    [29, 31], [30, 32], [32, 33], [34, 34], [36, 35], [38, 36], [40, 37], [44, 38],
-    [46, 39], [49, 40], [52, 41], [54, 42], [58, 43], [61, 44], [62, 46], [65, 47],
-    [66, 48], [67, 49], [70, 50], [72, 51], [73, 52], [74, 53], [77, 54], [78, 55],
-    [79, 56], [81, 57], [94, 58], [140, 59], [160, 60], [180, 61], [230, 62],
-    [250, 63], [280, 64], [320, 65], [350, 66], [360, 67], [380, 68], [400, 69],
-    [420, 70], [440, 71], [460, 72], [480, 73], [500, 74], [510, 75], [530, 76],
-    [550, 77], [570, 78], [590, 79], [620, 80], [650, 81], [680, 82], [710, 83],
-    [740, 84], [750, 85], [770, 86], [790, 87], [810, 88], [830, 89], [860, 90],
-    [880, 91], [900, 92], [930, 93], [960, 94], [990, 95], [1030, 96], [1060, 97],
-    [1080, 98], [1110, 99], [1140, 100], [1170, 101], [1200, 102], [1230, 103],
-    [1260, 104], [1290, 105],
-    // TODO: the following are predicted values for lvl90 BLU, will need to be verified
-    [1340, 106], [1360, 107], [1390, 111], [1510, 113], [1590, 115], [1680, 117],
-    [1780, 119], [1880, 121], [1980, 123], [2090, 125], [2200, 127], [2320, 129],
-    [2410, 131],
-] as const as readonly (readonly number[])[];
-
-/**
- * Lookup a BLU weapon damage modifier value for a given intelligence stat value.
- *
- * @param gearIntStat Intelligence stat from gear only (excludes all modifiers).
- * @returns BLU weapon damage modifier.
- */
-export function bluWdfromInt(gearIntStat: number): number {
-    for (let i = 0; i < BLU_INT_WD.length; i++) {
-        if (gearIntStat < BLU_INT_WD[i][0]) {
-            return BLU_INT_WD[Math.max(0, i - 1)][1];
-        }
-    }
-    return BLU_INT_WD[BLU_INT_WD.length - 1][1];
-}
-
 export const defaultItemDisplaySettings: Readonly<ItemDisplaySettings> = {
     minILvl: 680,
     maxILvl: 999,
@@ -1127,36 +913,3 @@ export const defaultItemDisplaySettings: Readonly<ItemDisplaySettings> = {
 } as const;
 
 export const MAX_PARTY_BONUS: PartyBonusAmount = 5;
-
-export const SPECIAL_STAT_KEYS = ['OccultCrescent', 'Bozja', 'Eureka', 'Crucible'] as const;
-
-export type SpecialStatKey = typeof SPECIAL_STAT_KEYS[number];
-
-export type SpecialStatInfo = {
-    level: number;
-    ilvls: number[];
-    showHaste: boolean;
-}
-
-export const SPECIAL_STATS_MAPPING: Record<SpecialStatKey, SpecialStatInfo> = {
-    Eureka: {
-        level: 70,
-        ilvls: [300],
-        showHaste: true,
-    },
-    Bozja: {
-        level: 80,
-        ilvls: [430],
-        showHaste: true,
-    },
-    OccultCrescent: {
-        level: 100,
-        ilvls: [700],
-        showHaste: false,
-    },
-    Crucible: {
-        level: 50,
-        ilvls: [135],
-        showHaste: false,
-    },
-};

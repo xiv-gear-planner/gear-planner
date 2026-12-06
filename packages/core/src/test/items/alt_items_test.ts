@@ -1,9 +1,9 @@
 import {GearPlanSheet, HEADLESS_SHEET_PROVIDER} from "../../sheet";
 import {CharacterGearSet} from "../../gear";
 import {expect} from "chai";
-import {ALL_SUB_STATS, MAIN_STATS} from "@xivgear/xivmath/xivconstants";
+import {ALL_SUB_STATS, COMBAT_MAIN_STATS} from "@xivgear/xivmath/xivconstants";
 
-const ALL_ITEM_BONUS_STATS = [...MAIN_STATS, ...ALL_SUB_STATS];
+const ALL_ITEM_BONUS_STATS = [...COMBAT_MAIN_STATS, ...ALL_SUB_STATS];
 
 describe('alt items logic', () => {
     let sheet: GearPlanSheet;

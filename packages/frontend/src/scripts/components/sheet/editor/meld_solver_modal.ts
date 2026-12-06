@@ -11,7 +11,7 @@ import {
 import {CharacterGearSet} from "@xivgear/core/gear";
 import {GearPlanSheetGui} from "../sheet_gui";
 import {SimResult, Simulation} from "@xivgear/core/sims/sim_types";
-import {MAX_GCD, STAT_ABBREVIATIONS} from "@xivgear/xivmath/xivconstants";
+import {MAX_GCD, STATS} from "@xivgear/xivmath/xivconstants";
 import {BaseModal, ChoiceDialog, FormModal} from "@xivgear/common-ui/components/modal";
 import {EquipSlots, FoodItem, Materia} from "@xivgear/xivmath/geartypes";
 import {MeldSolver} from "../../solver/meldsolver";
@@ -156,8 +156,14 @@ export class MeldSolverDialog extends FormModal {
 class ConfirmLargeSolveDialog extends ChoiceDialog<boolean> {
     constructor(count: number) {
         super([
-            {label: 'Yes, Continue', value: true},
-            {label: 'No, Cancel', value: false},
+            {
+                label: 'Yes, Continue',
+                value: true,
+            },
+            {
+                label: 'No, Cancel',
+                value: false,
+            },
         ]);
         this.headerText = 'Confirm Large Solve';
         const p = el('p', {}, [
@@ -483,13 +489,14 @@ class MateriaEntry extends HTMLDivElement {
         img.src = materia.iconUrl.toString();
         this.materiaImgHolder.appendChild(img);
 
-        this.statText = document.createElement('span');
-        this.statText.textContent = `+${materia.primaryStatValue} ${STAT_ABBREVIATIONS[materia.primaryStat]}`;
-        this.statText.classList.add('meld-solver-result-materia-entry-stat');
+        const stat = STATS[materia.primaryStat];
+        this.statText = elt('span', {
+            class: 'meld-solver-result-materia-entry-stat',
+        })`+${materia.primaryStatValue} ${stat.abbreviation}`;
 
-        this.countText = document.createElement('span');
-        this.countText.textContent = `× ${count}`;
-        this.countText.classList.add('meld-solver-result-materia-entry-count');
+        this.countText = elt('span', {
+            class: 'meld-solver-result-materia-entry-count',
+        })`× ${count}`;
 
         this.replaceChildren(this.materiaImgHolder, this.statText, this.countText);
     }

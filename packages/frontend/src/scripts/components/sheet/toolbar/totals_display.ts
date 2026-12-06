@@ -1,7 +1,9 @@
 import {CharacterGearSet} from "@xivgear/core/gear";
 import {ChanceStat, GcdStat, MultiplierMitStat, MultiplierStat, RawStatKey, TickStat} from "@xivgear/xivmath/geartypes";
-import {NORMAL_GCD, STAT_ABBREVIATIONS, STAT_DISPLAY_ORDER} from "@xivgear/xivmath/xivconstants";
+import {COMBAT_STAT_DISPLAY_ORDER, NORMAL_GCD, STATS} from "@xivgear/xivmath/xivconstants";
 import {toRelPct} from "@xivgear/util/strutils";
+import {elt} from "@xivgear/common-ui/components/templates";
+import {el} from "@xivgear/common-ui/components/util";
 
 export class SetViewToolbar extends HTMLElement {
 
@@ -31,7 +33,7 @@ export class SetTotalsDisplay extends HTMLElement {
     refresh(gearSet: CharacterGearSet): void {
         this.replaceChildren();
         const stats = gearSet.computedStats;
-        const relevantStats = STAT_DISPLAY_ORDER.filter(stat => gearSet.isStatRelevant(stat));
+        const relevantStats = COMBAT_STAT_DISPLAY_ORDER.filter(stat => gearSet.isStatRelevant(stat));
         for (const stat of relevantStats) {
             try {
                 let value: Omit<StatDisplayType, 'stat'>;
@@ -97,23 +99,24 @@ export class SingleStatTotalDisplay extends HTMLDivElement {
     /**
      * Construct a widget for displaying the resulting values of a single stat
      *
-     * @param stat The stat
+     * @param statKey The stat
      * @param value Either one or two strings. One string will display centered, two will display with the first
      * on the left, and the second on the right.
      */
-    constructor(stat: RawStatKey, value: MultiplierStat | ChanceStat | TickStat | GcdStat | MultiplierMitStat) {
+    constructor(statKey: RawStatKey, value: MultiplierStat | ChanceStat | TickStat | GcdStat | MultiplierMitStat) {
         super();
         // Upper area - name of stat/derived value
         this.classList.add('stat-total');
-        this.classList.add('stat-' + stat);
-        const upperDiv = document.createElement('div');
-        upperDiv.textContent = STAT_ABBREVIATIONS[stat];
-        upperDiv.classList.add('stat-total-upper');
+        this.classList.add('stat-' + statKey);
+        const stat = STATS[statKey];
+        const upperDiv = elt('div', {
+            class: 'stat-total-upper',
+        })`${stat.abbreviation}`;
         this.appendChild(upperDiv);
 
-        const middleDiv = document.createElement('div');
-        middleDiv.textContent = value.stat.toString();
-        middleDiv.classList.add('stat-total-middle');
+        const middleDiv = elt('div', {
+            class: 'stat-total-middle',
+        })`${value.stat.toString()}`;
         this.appendChild(middleDiv);
 
         if ('multiplier' in value) {
@@ -145,10 +148,7 @@ export class SingleStatTotalDisplay extends HTMLDivElement {
 }
 
 function quickTextDiv(cls: string, content: string) {
-    const div = document.createElement('div');
-    div.classList.add(cls);
-    div.textContent = content;
-    return div;
+    return el('div', {class: cls}, [content]);
 }
 
 customElements.define('set-view-toolbar', SetViewToolbar);

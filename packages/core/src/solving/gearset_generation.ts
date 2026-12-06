@@ -13,7 +13,7 @@ import {
 import {
     ALL_COMBAT_SUB_STATS,
     DEFAULT_MATERIA_ACCEPTABLE_OVERCAP_LOSS,
-    MateriaSubstat,
+    MateriaStatInfoKey,
     NORMAL_GCD
 } from "@xivgear/xivmath/xivconstants";
 import {sksToGcd, spsToGcd} from "@xivgear/xivmath/xivmath";
@@ -100,7 +100,7 @@ type RotationCacheKey = number;
 export class GearsetGenerator {
 
     readonly _sheet: GearPlanSheet;
-    readonly relevantStats: MateriaSubstat[];
+    readonly relevantStats: MateriaStatInfoKey[];
 
     public constructor(sheet: GearPlanSheet) {
         this._sheet = sheet;

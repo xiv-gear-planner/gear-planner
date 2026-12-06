@@ -1,9 +1,9 @@
 import {el, makeActionButton} from "@xivgear/common-ui/components/util";
-import {CustomColumn, CustomColumnSpec, CustomRow, RefreshableRow, col} from "@xivgear/common-ui/table/tables";
+import {col, CustomColumn, CustomColumnSpec, CustomRow, RefreshableRow} from "@xivgear/common-ui/table/tables";
 import {GearPlanSheet} from "@xivgear/core/sheet";
 import {CharacterGearSet} from "@xivgear/core/gear";
 import {ChanceStat, ComputedSetStats, MultiplierMitStat, MultiplierStat, RawStatKey} from "@xivgear/xivmath/geartypes";
-import {getClassJobStats, STAT_ABBREVIATIONS, STAT_FULL_NAMES} from "@xivgear/xivmath/xivconstants";
+import {getClassJobStats, StatKey, STATS} from "@xivgear/xivmath/xivconstants";
 import {capitalizeFirstLetter, toRelPct} from "@xivgear/util/strutils";
 import {confirmDelete} from "@xivgear/common-ui/components/delete_confirm";
 import {makeCopyIcon, makeTrashIcon} from "@xivgear/common-ui/components/icons";
@@ -23,30 +23,30 @@ type MitigationStatDisplay = {
 
 const noSeparators = (set: CharacterGearSet) => !set.isSeparator;
 
-function mainStatCol(sheet: GearPlanSheet, stat: RawStatKey): CustomColumnSpec<CharacterGearSet, MultiplierStat> {
+function mainStatCol(sheet: GearPlanSheet, statKey: RawStatKey): CustomColumnSpec<CharacterGearSet, MultiplierStat> {
     return {
-        shortName: stat,
-        displayName: STAT_ABBREVIATIONS[stat],
+        shortName: statKey,
+        displayName: STATS[statKey].abbreviation,
         getter: gearSet => ({
-            stat: gearSet.computedStats[stat],
+            stat: gearSet.computedStats[statKey],
             multiplier: gearSet.computedStats.mainStatMulti,
         }),
-        condition: () => sheet.isStatRelevant(stat),
+        condition: () => sheet.isStatRelevant(statKey),
         renderer: multiplierStatTooltip,
         extraClasses: ['stat-col', 'main-stat-col', 'stat-col-less-important'],
         rowCondition: noSeparators,
     };
 }
 
-function tooltipMultiStatCol(sheet: GearPlanSheet, stat: RawStatKey, multiKey: { [K in keyof ComputedSetStats]: ComputedSetStats[K] extends number ? K : never }[keyof ComputedSetStats]): CustomColumnSpec<CharacterGearSet, MultiplierStat> {
+function tooltipMultiStatCol(sheet: GearPlanSheet, statKey: RawStatKey, multiKey: { [K in keyof ComputedSetStats]: ComputedSetStats[K] extends number ? K : never }[keyof ComputedSetStats]): CustomColumnSpec<CharacterGearSet, MultiplierStat> {
     return {
-        shortName: stat,
-        displayName: STAT_ABBREVIATIONS[stat],
+        shortName: statKey,
+        displayName: STATS[statKey].abbreviation,
         getter: gearSet => ({
-            stat: gearSet.computedStats[stat],
+            stat: gearSet.computedStats[statKey],
             multiplier: gearSet.computedStats[multiKey],
         }),
-        condition: () => sheet.isStatRelevant(stat),
+        condition: () => sheet.isStatRelevant(statKey),
         renderer: multiplierStatTooltip,
         extraClasses: ['stat-col', 'compact-multiplier-stat-col', 'stat-col-less-important'],
         rowCondition: noSeparators,
@@ -130,7 +130,9 @@ export function isSheetOptionalColumnKey(key: string): key is SheetOptionalColum
 
 export type SheetColumnContext = {
     sheet: GearPlanSheet;
-    table: HTMLElement & { _rows: RefreshableRow<CharacterGearSet>[] };
+    table: HTMLElement & {
+        _rows: RefreshableRow<CharacterGearSet>[]
+    };
     simGuis: SimulationGui<SimResult, SimSettings, unknown>[];
     additionalColumns: SheetOptionalColumnSelection[];
     cloneGearSet: (gearSet: CharacterGearSet) => void;
@@ -138,7 +140,11 @@ export type SheetColumnContext = {
 };
 
 export function createSheetColumns(context: SheetColumnContext): (CustomColumn<CharacterGearSet, unknown, unknown> | CustomColumnSpec<CharacterGearSet, unknown, unknown>)[] {
-    const {sheet, table, simGuis} = context;
+    const {
+        sheet,
+        table,
+        simGuis
+    } = context;
     const viewOnly = sheet.isViewOnly;
     const statColWidth = 40;
     const jobData = getClassJobStats(sheet.classJobName);
@@ -209,13 +215,14 @@ export function createSheetColumns(context: SheetColumnContext): (CustomColumn<C
 
     const isCombat = sheet.classJobEarlyStats.type === 'Combat';
 
-    function simpleStat(stat: RawStatKey, overrides: Partial<CustomColumnSpec<CharacterGearSet, unknown>> = {}): CustomColumn<CharacterGearSet, unknown, unknown> {
+    function simpleStat(statKey: StatKey, overrides: Partial<CustomColumnSpec<CharacterGearSet, unknown>> = {}): CustomColumn<CharacterGearSet, unknown, unknown> {
+        const stat = STATS[statKey];
         return col({
-            shortName: stat,
-            displayName: STAT_FULL_NAMES[stat] ?? stat,
-            getter: gearSet => gearSet.computedStats[stat],
+            shortName: statKey,
+            displayName: stat.fullName,
+            getter: gearSet => gearSet.computedStats[statKey],
             initialWidth: statColWidth,
-            condition: () => sheet.isStatRelevant(stat),
+            condition: () => sheet.isStatRelevant(statKey),
             rowCondition: noSeparators,
             extraClasses: ['stat-col'],
             ...overrides,
@@ -235,7 +242,10 @@ export function createSheetColumns(context: SheetColumnContext): (CustomColumn<C
                     }
                 }, 'Delete this set'));
                 div.appendChild(makeActionButton([makeCopyIcon()], () => context.cloneGearSet(gearSet), 'Clone this set'));
-                const dragger = el('button', {class: 'drag-handle', title: 'Drag to re-order this set'}, ['≡']);
+                const dragger = el('button', {
+                    class: 'drag-handle',
+                    title: 'Drag to re-order this set'
+                }, ['≡']);
                 let rowBeingDragged: null | CustomRow<CharacterGearSet> = null;
                 let lastDelta = 0;
                 installDragHelper({
@@ -368,10 +378,16 @@ export function createSheetColumns(context: SheetColumnContext): (CustomColumn<C
             rowCondition: noSeparators,
             condition: () => isCombat,
         },
-        {...mainStatCol(sheet, 'dexterity'), shortName: 'dex'},
+        {
+            ...mainStatCol(sheet, 'dexterity'),
+            shortName: 'dex'
+        },
         mainStatCol(sheet, 'strength'),
         mainStatCol(sheet, 'mind'),
-        {...mainStatCol(sheet, 'intelligence'), shortName: 'int'},
+        {
+            ...mainStatCol(sheet, 'intelligence'),
+            shortName: 'int'
+        },
         {
             shortName: 'crit',
             displayName: 'CRT',
@@ -410,8 +426,16 @@ export function createSheetColumns(context: SheetColumnContext): (CustomColumn<C
             extraClasses: ['stat-col', 'multiplier-stat-col', 'stat-col-less-important'],
             rowCondition: noSeparators,
         },
-        {...tooltipMultiStatCol(sheet, 'skillspeed', 'sksDotMulti'), shortName: 'sks', displayName: 'SKS'},
-        {...tooltipMultiStatCol(sheet, 'spellspeed', 'spsDotMulti'), shortName: 'sps', displayName: 'SPS'},
+        {
+            ...tooltipMultiStatCol(sheet, 'skillspeed', 'sksDotMulti'),
+            shortName: 'sks',
+            displayName: 'SKS'
+        },
+        {
+            ...tooltipMultiStatCol(sheet, 'spellspeed', 'spsDotMulti'),
+            shortName: 'sps',
+            displayName: 'SPS'
+        },
         col({
             shortName: 'piety',
             displayName: 'PIE',
