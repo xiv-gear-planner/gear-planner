@@ -1195,6 +1195,11 @@ export class GearPlanSheet {
         if (!stat.isRelevantTo(classJobEarlyStats.type)) {
             return false;
         }
+        // Vitality is a main stat, but is not any job's main stat, so it would be treated as irrelevant.
+        // However, we want it to show, because HP matters.
+        if (statKey === 'vitality') {
+            return true;
+        }
         if (classJobEarlyStats.type === "Combat") {
             if (stat.statMathType === 'true-main') {
                 return (statKey === classJobEarlyStats.mainStat);
