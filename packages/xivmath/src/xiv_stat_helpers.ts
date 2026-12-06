@@ -1,4 +1,3 @@
-import type {STATS} from './xiv_stat_constants';
 import type {
     MateriaStatInfo,
     StatInfo,

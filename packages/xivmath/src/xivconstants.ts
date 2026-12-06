@@ -1,5 +1,4 @@
 
-// TODO remove the above
 import {
     GearAcquisitionSource,
     ItemDisplaySettings,
@@ -21,7 +20,7 @@ export type {
     StatInfoDecl,
     StatJobType,
     StatKey,
-    StatMathType,
+    StatMathType
 } from "./xiv_stat_types";
 
 

@@ -1,24 +1,22 @@
 import {
     createBluWdFromInt,
-    createStatInfoRecord,
     createStatById,
+    createStatInfoRecord,
     getStatKeys,
     hasMathTypeAndJobType,
     hasMathTypeIn,
-    isMateriaRelevantStat,
-    mapAllStats,
+    isMateriaRelevantStat
 } from './xiv_stat_helpers';
 import type {
     MateriaStatInfoKey,
-    StatInfoByNumericId,
-    StatInfoKeysByMathType,
-    StatInfoKeysForMathAndJobType,
-    StatInfoDecl,
-    StatInfoRecord,
-    StatInfoValues,
-    StatKey,
     SpecialStatInfo,
     SpecialStatKey,
+    StatInfoByNumericId,
+    StatInfoDecl,
+    StatInfoKeysByMathType,
+    StatInfoKeysForMathAndJobType,
+    StatInfoRecord,
+    StatInfoValues
 } from './xiv_stat_types';
 
 const STAT_INFO_DECLARATIONS = {
@@ -29,7 +27,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: false,
         fullName: 'Strength',
         abbreviation: 'STR',
-        numericId: 1,
+        rowId: 1,
     },
     dexterity: {
         statMathType: 'true-main',
@@ -37,7 +35,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: false,
         fullName: 'Dexterity',
         abbreviation: 'DEX',
-        numericId: 2,
+        rowId: 2,
     },
     intelligence: {
         statMathType: 'true-main',
@@ -45,7 +43,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: false,
         fullName: 'Intelligence',
         abbreviation: 'INT',
-        numericId: 4,
+        rowId: 4,
     },
     mind: {
         statMathType: 'true-main',
@@ -53,7 +51,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: false,
         fullName: 'Mind',
         abbreviation: 'MND',
-        numericId: 5,
+        rowId: 5,
     },
     vitality: {
         statMathType: 'true-main',
@@ -61,7 +59,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: false,
         fullName: 'Vitality',
         abbreviation: 'VIT',
-        numericId: 3,
+        rowId: 3,
         sortOrderOverrides: {
             display: -5,
         },
@@ -75,7 +73,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: true,
         fullName: 'Determination',
         abbreviation: 'DET',
-        numericId: 44,
+        rowId: 44,
         sortOrderOverrides: {
             display: 3,
             defaultMateriaPrio: 5,
@@ -87,7 +85,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: true,
         fullName: 'Piety',
         abbreviation: 'PIE',
-        numericId: 6,
+        rowId: 6,
         sortOrderOverrides: {
             display: 6,
             defaultMateriaPrio: 6,
@@ -100,7 +98,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: true,
         fullName: 'Critical Hit',
         abbreviation: 'CRT',
-        numericId: 27,
+        rowId: 27,
         sortOrderOverrides: {
             display: 1,
             defaultMateriaPrio: 3,
@@ -112,7 +110,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: true,
         fullName: 'Direct Hit',
         abbreviation: 'DHT',
-        numericId: 22,
+        rowId: 22,
         sortOrderOverrides: {
             display: 2,
             defaultMateriaPrio: 4,
@@ -124,7 +122,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: true,
         fullName: 'Spell Speed',
         abbreviation: 'SpS',
-        numericId: 46,
+        rowId: 46,
         sortOrderOverrides: {
             display: 4,
             defaultMateriaPrio: 1,
@@ -136,7 +134,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: true,
         fullName: 'Skill Speed',
         abbreviation: 'SkS',
-        numericId: 45,
+        rowId: 45,
         sortOrderOverrides: {
             display: 5,
             defaultMateriaPrio: 2,
@@ -148,7 +146,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: true,
         fullName: 'Tenacity',
         abbreviation: 'TNC',
-        numericId: 19,
+        rowId: 19,
         sortOrderOverrides: {
             display: 7,
             defaultMateriaPrio: 7,
@@ -162,7 +160,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: true,
         fullName: 'Craftsmanship',
         abbreviation: 'Cms',
-        numericId: 70,
+        rowId: 70,
         sortOrderOverrides: {
             defaultMateriaPrio: 9,
         },
@@ -173,7 +171,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: true,
         fullName: 'Control',
         abbreviation: 'Ctr',
-        numericId: 71,
+        rowId: 71,
         sortOrderOverrides: {
             defaultMateriaPrio: 10,
         },
@@ -184,7 +182,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: true,
         fullName: 'Crafting Points',
         abbreviation: 'CP',
-        numericId: 11,
+        rowId: 11,
         sortOrderOverrides: {
             defaultMateriaPrio: 8,
         },
@@ -197,7 +195,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: true,
         fullName: 'Perception',
         abbreviation: 'Pc',
-        numericId: 73,
+        rowId: 73,
         sortOrderOverrides: {
             defaultMateriaPrio: 13,
         },
@@ -208,7 +206,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: true,
         fullName: 'Gathering',
         abbreviation: 'Gt',
-        numericId: 72,
+        rowId: 72,
         sortOrderOverrides: {
             defaultMateriaPrio: 12,
         },
@@ -219,7 +217,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: true,
         fullName: 'Gathering Points',
         abbreviation: 'GP',
-        numericId: 10,
+        rowId: 10,
         sortOrderOverrides: {
             defaultMateriaPrio: 11,
         },
@@ -232,7 +230,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: false,
         fullName: 'Hit Points',
         abbreviation: 'HP',
-        numericId: 7,
+        rowId: 7,
     },
     wdPhys: {
         statMathType: 'other',
@@ -240,7 +238,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: false,
         fullName: 'Weapon Damage (Physical)',
         abbreviation: 'WDp',
-        numericId: 12,
+        rowId: 12,
     },
     wdMag: {
         statMathType: 'other',
@@ -248,7 +246,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: false,
         fullName: 'Weapon Damage (Magical)',
         abbreviation: 'WDm',
-        numericId: 13,
+        rowId: 13,
     },
     weaponDelay: {
         statMathType: 'other',
@@ -256,7 +254,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: false,
         fullName: 'Auto-Attack Delay',
         abbreviation: 'Dly',
-        numericId: 14,
+        rowId: 14,
     },
     defenseMag: {
         statMathType: 'other',
@@ -264,7 +262,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: false,
         fullName: 'Magic Defense',
         abbreviation: 'MD',
-        numericId: 24,
+        rowId: 24,
     },
     defensePhys: {
         statMathType: 'other',
@@ -272,7 +270,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: false,
         fullName: 'Defense',
         abbreviation: 'DEF',
-        numericId: 21,
+        rowId: 21,
     },
     gearHaste: {
         statMathType: 'other',
@@ -280,7 +278,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: false,
         fullName: 'Gear Haste',
         abbreviation: 'Hst',
-        numericId: 47,
+        rowId: 47,
     },
     extraMainStat: {
         statMathType: 'other',
@@ -288,7 +286,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: false,
         fullName: 'Extra Main Stat',
         abbreviation: 'MA',
-        numericId: 55,
+        rowId: 55,
     },
     extraSecondaryStat: {
         statMathType: 'other',
@@ -296,7 +294,7 @@ const STAT_INFO_DECLARATIONS = {
         materiaRelevant: false,
         fullName: 'Extra Secondary Stat',
         abbreviation: 'SA',
-        numericId: 56,
+        rowId: 56,
     },
 } as const satisfies Record<string, StatInfoDecl>;
 
@@ -390,7 +388,7 @@ export const DefaultMateriaFillPrio: MateriaStatInfoKey[] = getStatKeys(
 
 
 const STAT_INFO_BY_ID = Object.fromEntries(
-    Object.values(STATS).map(stat => [stat.numericId, stat])
+    Object.values(STATS).map(stat => [stat.rowId, stat])
 ) as unknown as StatInfoByNumericId;
 
 /**

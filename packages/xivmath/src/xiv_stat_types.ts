@@ -49,7 +49,7 @@ export type StatInfoDecl = {
     /**
      * The stat's BaseParam row ID.
      */
-    numericId: number,
+    rowId: number,
     /**
      * Optional ordering overrides for parts of the UI where we display a variety of stats.
      *
@@ -204,21 +204,21 @@ export type SpecialStatInfo = {
 /**
  * Numeric BaseParam IDs represented by the master stat record.
  */
-export type StatInfoId = StatMatching<'numericId', number>['numericId'];
+export type StatInfoId = StatMatching<'rowId', number>['rowId'];
 
 /**
  * Stat metadata indexed by its numeric BaseParam ID.
  */
 export type StatInfoByNumericId = {
-    [Id in StatInfoId]: StatMatching<'numericId', Id>;
+    [Id in StatInfoId]: StatMatching<'rowId', Id>;
 };
 
 /**
  * Stat metadata selected by a numeric BaseParam ID type.
  */
 type StatInfoById<Id extends number> = number extends Id
-    ? StatMatching<'numericId', StatInfoId> | undefined
-    : (Id extends StatInfoId ? StatMatching<'numericId', Id> : undefined);
+    ? StatMatching<'rowId', StatInfoId> | undefined
+    : (Id extends StatInfoId ? StatMatching<'rowId', Id> : undefined);
 
 /**
  * Stat key selected by a numeric BaseParam ID type.
@@ -226,7 +226,7 @@ type StatInfoById<Id extends number> = number extends Id
 export type StatInfoKeyById<Id extends number> = number extends Id
     ? StatKey | undefined
     : (Id extends StatInfoId
-        ? StatMatching<'numericId', Id>['key']
+        ? StatMatching<'rowId', Id>['key']
         : undefined);
 
 /**
@@ -243,7 +243,7 @@ type StatInfoKeyMatchesRawStatKey = Assert<TypeEqual<StatKey, RawStatKey>>;
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 type StatInfoIdTypeAssertions = [
     Assert<TypeEqual<keyof StatInfoByNumericId, StatInfoId>>,
-    Assert<TypeEqual<StatInfoByNumericId[StatInfoId]['numericId'], StatInfoId>>,
-    Assert<TypeEqual<StatInfoById<1>['numericId'], 1>>,
-    Assert<TypeEqual<StatInfoKeyById<1>, StatMatching<'numericId', 1>['key']>>,
+    Assert<TypeEqual<StatInfoByNumericId[StatInfoId]['rowId'], StatInfoId>>,
+    Assert<TypeEqual<StatInfoById<1>['rowId'], 1>>,
+    Assert<TypeEqual<StatInfoKeyById<1>, StatMatching<'rowId', 1>['key']>>,
 ];

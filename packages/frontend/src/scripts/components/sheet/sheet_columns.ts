@@ -143,7 +143,7 @@ export function createSheetColumns(context: SheetColumnContext): (CustomColumn<C
     const {
         sheet,
         table,
-        simGuis
+        simGuis,
     } = context;
     const viewOnly = sheet.isViewOnly;
     const statColWidth = 40;
@@ -244,7 +244,7 @@ export function createSheetColumns(context: SheetColumnContext): (CustomColumn<C
                 div.appendChild(makeActionButton([makeCopyIcon()], () => context.cloneGearSet(gearSet), 'Clone this set'));
                 const dragger = el('button', {
                     class: 'drag-handle',
-                    title: 'Drag to re-order this set'
+                    title: 'Drag to re-order this set',
                 }, ['≡']);
                 let rowBeingDragged: null | CustomRow<CharacterGearSet> = null;
                 let lastDelta = 0;
@@ -380,13 +380,13 @@ export function createSheetColumns(context: SheetColumnContext): (CustomColumn<C
         },
         {
             ...mainStatCol(sheet, 'dexterity'),
-            shortName: 'dex'
+            shortName: 'dex',
         },
         mainStatCol(sheet, 'strength'),
         mainStatCol(sheet, 'mind'),
         {
             ...mainStatCol(sheet, 'intelligence'),
-            shortName: 'int'
+            shortName: 'int',
         },
         {
             shortName: 'crit',
@@ -429,12 +429,12 @@ export function createSheetColumns(context: SheetColumnContext): (CustomColumn<C
         {
             ...tooltipMultiStatCol(sheet, 'skillspeed', 'sksDotMulti'),
             shortName: 'sks',
-            displayName: 'SKS'
+            displayName: 'SKS',
         },
         {
             ...tooltipMultiStatCol(sheet, 'spellspeed', 'spsDotMulti'),
             shortName: 'sps',
-            displayName: 'SPS'
+            displayName: 'SPS',
         },
         col({
             shortName: 'piety',

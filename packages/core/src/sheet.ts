@@ -1,10 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // TODO: get back to fixing this at some point
 import {
-    ALL_COMBAT_NORMAL_STATS,
     ALL_COMBAT_SUB_STATS,
     ALL_JOBS,
-    COMBAT_MAIN_STATS,
     CURRENT_MAX_LEVEL,
     DEFAULT_MATERIA_ACCEPTABLE_OVERCAP_LOSS,
     defaultItemDisplaySettings,
@@ -19,7 +17,9 @@ import {
     RaceName,
     SPECIAL_STAT_KEYS,
     SPECIAL_STATS_MAPPING,
-    SpecialStatKey, StatInfo, StatKey,
+    SpecialStatKey,
+    StatInfo,
+    StatKey,
     STATS,
     SupportedLevel
 } from "@xivgear/xivmath/xivconstants";
