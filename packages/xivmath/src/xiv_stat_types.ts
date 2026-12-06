@@ -1,5 +1,5 @@
 import type {RawStatKey} from './geartypes';
-import type {SPECIAL_STAT_KEYS, STATS} from './xiv_stat_constants';
+import type {SPECIAL_STAT_KEYS, StatInfoDeclarations} from './xiv_stat_constants';
 import type {Assert, TypeEqual} from '@xivgear/util/util_types';
 
 /**
@@ -99,7 +99,8 @@ interface StatInfoValue<Key extends string> extends StatInfoDecl {
 }
 
 /**
- * Stat metadata whose key is one of the keys declared in {@link STATS}.
+ * Stat metadata whose key is one of the keys declared in the master stat
+ * declarations.
  */
 export type StatInfo<Key extends StatKey = StatKey> = StatInfoValue<Key>;
 
@@ -112,11 +113,13 @@ export type StatInfoRecord<Declarations extends Record<string, StatInfoDecl>> = 
 };
 
 /**
- * Union of keys in the master stat metadata record.
+ * Union of keys in the master stat declarations.
  */
-export type StatKey = keyof typeof STATS;
+export type StatKey = keyof StatInfoDeclarations;
 
 type StatInfoKey = keyof StatInfo;
+
+type StatInfoValueForKey<Key extends StatKey> = StatInfoDeclarations[Key] & StatInfo<Key>;
 
 /**
  * Stat metadata values whose selected field's type matches `V`.
@@ -125,8 +128,8 @@ type StatInfoKey = keyof StatInfo;
  * @typeParam V - The type that the selected field must extend.
  */
 export type StatMatching<K extends StatInfoKey, V> = {
-    [Key in StatKey]: ((typeof STATS)[Key] & StatInfo)[K] extends V
-        ? (typeof STATS)[Key] & StatInfo
+    [Key in StatKey]: StatInfoValueForKey<Key>[K] extends V
+        ? StatInfoValueForKey<Key>
         : never;
 }[StatKey];
 
@@ -136,14 +139,18 @@ export type StatMatching<K extends StatInfoKey, V> = {
  * @typeParam K - The metadata field to inspect.
  * @typeParam V - The type that the selected field must extend.
  */
-type StatKeyMatching<K extends StatInfoKey, V> = {
-    [Key in StatKey]: ((typeof STATS)[Key] & StatInfo)[K] extends V ? Key : never;
+type StatInfoDeclarationKey = keyof StatInfoDeclarations[StatKey];
+
+type StatKeyMatching<K extends StatInfoDeclarationKey, V> = {
+    [Key in StatKey]: StatInfoDeclarations[Key][K] extends V ? Key : never;
 }[StatKey];
 
 /**
  * Union of stat metadata values from the master record.
  */
-export type StatInfoValues = StatMatching<'key', StatKey>;
+export type StatInfoValues = {
+    [Key in StatKey]: StatInfoValueForKey<Key>;
+}[StatKey];
 
 /**
  * Selects a sort order override.
@@ -156,36 +163,41 @@ export type StatInfoSortKey = keyof NonNullable<StatInfo['sortOrderOverrides']>;
 export type StatInfoKeysByMathType<MathType extends StatMathType> = StatKeyMatching<'statMathType', MathType>;
 
 /**
- * Keys of stats relevant to at least one of the requested job types.
- */
-type StatInfoKeysByJobType<JobType extends StatJobType> = {
-    [Key in StatKey]: Extract<JobType, (typeof STATS)[Key]['relevantJobTypes'][number]> extends never ? never : Key;
-}[StatKey];
-
-/**
  * Metadata values matching both a calculation type and a relevant job type.
  */
 export type StatInfoValuesForMathAndJobType<MathType extends StatMathType, JobType extends StatJobType> = {
-    [Key in StatKey]: (typeof STATS)[Key]['statMathType'] extends MathType
-        ? Extract<JobType, (typeof STATS)[Key]['relevantJobTypes'][number]> extends never
+    [Key in StatKey]: StatInfoDeclarations[Key]['statMathType'] extends MathType
+        ? Extract<JobType, StatInfoDeclarations[Key]['relevantJobTypes'][number]> extends never
             ? never
-            : (typeof STATS)[Key] & StatInfo
+            : StatInfoValueForKey<Key>
         : never;
 }[StatKey];
 
 /**
  * Keys of stats matching both a calculation type and a relevant job type.
  */
-export type StatInfoKeysForMathAndJobType<MathType extends StatMathType, JobType extends StatJobType> =
-    StatInfoKeysByMathType<MathType>
-    & StatInfoKeysByJobType<JobType>;
+export type StatInfoKeysForMathAndJobType<MathType extends StatMathType, JobType extends StatJobType> = {
+    [Key in StatKey]: StatInfoDeclarations[Key]['statMathType'] extends MathType
+        ? Extract<JobType, StatInfoDeclarations[Key]['relevantJobTypes'][number]> extends never
+            ? never
+            : Key
+        : never;
+}[StatKey];
 
 export type MateriaStatInfo = StatMatching<'materiaRelevant', true>;
 
 /**
  * Keys of stats that can be granted by materia.
  */
-export type MateriaStatInfoKey = MateriaStatInfo['key'];
+export type MateriaStatInfoKey = StatKeyMatching<'materiaRelevant', true>;
+
+/**
+ * Verify that declaration-filtered materia keys match the corresponding stat
+ * metadata values.
+ */
+// used only as type assertion
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+type MateriaStatInfoKeyTypeAssertion = Assert<TypeEqual<MateriaStatInfoKey, MateriaStatInfo['key']>>;
 
 /**
  * Union of keys for special stat environments.

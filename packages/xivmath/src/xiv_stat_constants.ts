@@ -299,6 +299,12 @@ const STAT_INFO_DECLARATIONS = {
 } as const satisfies Record<string, StatInfoDecl>;
 
 /**
+ * Literal stat declarations used to derive stat keys and declaration-based
+ * type filters.
+ */
+export type StatInfoDeclarations = typeof STAT_INFO_DECLARATIONS;
+
+/**
  * Main record of stat metadata, keyed by each stat's `RawStats` key.
  *
  * The declaration order is the default order used by derived lists when no sort override is requested.

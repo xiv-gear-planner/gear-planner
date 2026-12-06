@@ -989,14 +989,7 @@
       "type": "object"
     },
     "Mainstat": {
-      "enum": [
-        "strength",
-        "dexterity",
-        "intelligence",
-        "mind",
-        "vitality"
-      ],
-      "type": "string"
+      "$ref": "#/definitions/StatInfoKeysForMathAndJobType%3C%22true-main%22%2C%22Combat%22%3E"
     },
     "MateriaFillMode": {
       "enum": [
@@ -1087,7 +1080,8 @@
       },
       "type": "object"
     },
-    "MateriaSubstat": {
+    "MateriaStatInfoKey": {
+      "description": "Keys of stats that can be granted by materia.",
       "enum": [
         "determination",
         "piety",
@@ -1775,7 +1769,7 @@
         "mfp": {
           "description": "The materia auto-fill priority",
           "items": {
-            "$ref": "#/definitions/MateriaSubstat"
+            "$ref": "#/definitions/MateriaStatInfoKey"
           },
           "type": "array"
         },
@@ -1895,7 +1889,7 @@
         "mfp": {
           "description": "The materia auto-fill priority",
           "items": {
-            "$ref": "#/definitions/MateriaSubstat"
+            "$ref": "#/definitions/MateriaStatInfoKey"
           },
           "type": "array"
         },
@@ -1996,6 +1990,36 @@
       "minItems": 3,
       "type": "array"
     },
+    "StatInfoKeysForMathAndJobType<\"fake-main\",\"Combat\">": {
+      "description": "Keys of stats matching both a calculation type and a relevant job type.",
+      "enum": [
+        "determination",
+        "piety"
+      ],
+      "type": "string"
+    },
+    "StatInfoKeysForMathAndJobType<\"sub\",\"Combat\">": {
+      "description": "Keys of stats matching both a calculation type and a relevant job type.",
+      "enum": [
+        "crit",
+        "dhit",
+        "spellspeed",
+        "skillspeed",
+        "tenacity"
+      ],
+      "type": "string"
+    },
+    "StatInfoKeysForMathAndJobType<\"true-main\",\"Combat\">": {
+      "description": "Keys of stats matching both a calculation type and a relevant job type.",
+      "enum": [
+        "strength",
+        "dexterity",
+        "intelligence",
+        "mind",
+        "vitality"
+      ],
+      "type": "string"
+    },
     "StatsQueryParams": {
       "additionalProperties": false,
       "description": "Parameters used by the stats server.",
@@ -2020,16 +2044,14 @@
       "type": "object"
     },
     "Substat": {
-      "enum": [
-        "determination",
-        "piety",
-        "crit",
-        "dhit",
-        "spellspeed",
-        "skillspeed",
-        "tenacity"
-      ],
-      "type": "string"
+      "anyOf": [
+        {
+          "$ref": "#/definitions/StatInfoKeysForMathAndJobType%3C%22fake-main%22%2C%22Combat%22%3E"
+        },
+        {
+          "$ref": "#/definitions/StatInfoKeysForMathAndJobType%3C%22sub%22%2C%22Combat%22%3E"
+        }
+      ]
     },
     "SupportedLevel": {
       "enum": [
