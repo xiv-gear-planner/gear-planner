@@ -8,13 +8,7 @@ import {
     RelicStatModel,
     Substat
 } from "@xivgear/xivmath/geartypes";
-import {
-    ALL_COMBAT_SUB_STATS,
-    getClassJobStats,
-    JobName,
-    STAT_ABBREVIATIONS,
-    STAT_FULL_NAMES
-} from "@xivgear/xivmath/xivconstants";
+import {ALL_COMBAT_SUB_STATS, getClassJobStats, JobName, STATS} from "@xivgear/xivmath/xivconstants";
 import {BaseParamMap} from "../datamanager";
 
 function err(description: string): GearSetIssue {
@@ -46,31 +40,32 @@ function ewRelic(large: number, small: number): EwRelicStatModel {
             let reportSmall = !statToReport;
             let reportLarge = !statToReport;
             const caps = item.gearItem.unsyncedVersion.statCaps;
-            for (const stat of ALL_COMBAT_SUB_STATS) {
-                const current = item.relicStats![stat];
-                const cap = caps[stat];
+            for (const statKey of ALL_COMBAT_SUB_STATS) {
+                const stat = STATS[statKey];
+                const current = item.relicStats![statKey];
+                const cap = caps[statKey];
                 if (current === undefined) {
                     continue;
                 }
-                if (current && cap && current > cap && (!statToReport || statToReport === stat)) {
-                    out.push(err(`Stat ${STAT_ABBREVIATIONS[stat]} must be ${cap} or lower. `));
+                if (current && cap && current > cap && (!statToReport || statToReport === statKey)) {
+                    out.push(err(`Stat ${stat.abbreviation} must be ${cap} or lower. `));
                 }
                 // Keep track of small/large counts
                 if (current === this.smallValue) {
                     smalls++;
-                    if (stat === statToReport) {
+                    if (statKey === statToReport) {
                         reportSmall = true;
                     }
                 }
                 else if (current === this.largeValue) {
                     larges++;
-                    if (stat === statToReport) {
+                    if (statKey === statToReport) {
                         reportLarge = true;
                     }
                 }
-                else if (current !== 0 && (!statToReport || statToReport === stat)) {
+                else if (current !== 0 && (!statToReport || statToReport === statKey)) {
                     // Also report if we have a non-zero value that is neither large nor small
-                    out.push(err(`${current} is not a valid ${STAT_ABBREVIATIONS[stat]} amount - it should either be ${this.largeValue} or ${this.smallValue}`));
+                    out.push(err(`${current} is not a valid ${stat.abbreviation} amount - it should either be ${this.largeValue} or ${this.smallValue}`));
                 }
             }
             if ((smalls > this.numSmall && reportSmall) || (larges > this.numLarge && reportLarge)) {
@@ -90,11 +85,12 @@ function customRelic(total: number): CustomRelicStatModel {
             const out: GearSetIssue[] = [];
             let runningTotal = 0;
             const caps = item.gearItem.unsyncedVersion.statCaps;
-            for (const stat of ALL_COMBAT_SUB_STATS) {
-                const current = item.relicStats![stat];
-                const cap = caps[stat];
-                if (current && cap && current > cap && (!statToReport || statToReport === stat)) {
-                    out.push(err(`Stat ${STAT_ABBREVIATIONS[stat]} must be ${cap} or lower. `));
+            for (const statKey of ALL_COMBAT_SUB_STATS) {
+                const stat = STATS[statKey];
+                const current = item.relicStats![statKey];
+                const cap = caps[statKey];
+                if (current && cap && current > cap && (!statToReport || statToReport === statKey)) {
+                    out.push(err(`Stat ${stat.abbreviation} must be ${cap} or lower. `));
                 }
                 if (current) {
                     runningTotal += current;
@@ -106,13 +102,14 @@ function customRelic(total: number): CustomRelicStatModel {
                 // If reporting specific stat, make sure that stat is non-zero, and tailor the message based on whether
                 // you would be able to fix the issue by reducing only that stat.
                 if (statToReport) {
+                    const stat = STATS[statToReport];
                     const reportingStatAmount = item.relicStats![statToReport];
                     // Skip if the stat being reported is zero to begin with
                     if (reportingStatAmount !== undefined && reportingStatAmount > 0) {
                         // If the issue can be fixed by reducing only the current stat, report that to the user
                         if (overcap <= reportingStatAmount) {
                             const reduceTo = reportingStatAmount - overcap;
-                            out.unshift(err(`Sum of stats must be ${this.totalCap} or lower (currently ${runningTotal}). You could fix this by reducing ${STAT_ABBREVIATIONS[statToReport]} to ${reduceTo}.`));
+                            out.unshift(err(`Sum of stats must be ${this.totalCap} or lower (currently ${runningTotal}). You could fix this by reducing ${stat.abbreviation} to ${reduceTo}.`));
                         }
                         else {
                             // Report the generic message if not
@@ -146,19 +143,21 @@ export function getRelicStatModelFor(gearItem: GearItem, baseParams: BaseParamMa
         return {
             excludedStats: jobData.excludedRelicSubstats,
             ...partial,
-            validate(item: EquippedItem, statToReport?: Substat): GearSetIssue[] {
-                const failures = [...partial.validate(item, statToReport)];
+            validate(item: EquippedItem, statKeyToReport?: Substat): GearSetIssue[] {
+                const failures = [...partial.validate(item, statKeyToReport)];
                 const relicStats = item.relicStats;
-                if (statToReport) {
-                    if (relicStats![statToReport] && jobData.excludedRelicSubstats.includes(statToReport)) {
-                        failures.push(err(`${STAT_FULL_NAMES[statToReport]} is not available on ${jobData.combatRole?.toLowerCase() ?? jobData.type.toLowerCase()} relics.`));
+                if (statKeyToReport) {
+                    if (relicStats![statKeyToReport] && jobData.excludedRelicSubstats.includes(statKeyToReport)) {
+                        const stat = STATS[statKeyToReport];
+                        failures.push(err(`${stat.fullName} is not available on ${jobData.combatRole?.toLowerCase() ?? jobData.type.toLowerCase()} relics.`));
                     }
                 }
                 else {
                     for (const entry of Object.entries(relicStats!)) {
-                        const stat = entry[0] as Substat;
-                        if (entry[1] && jobData.excludedRelicSubstats.includes(stat)) {
-                            failures.push(err(`Stat ${STAT_FULL_NAMES[stat]} is not available on ${jobData.combatRole?.toLowerCase() ?? jobData.type.toLowerCase()} relics.`));
+                        const statKey = entry[0] as Substat;
+                        if (entry[1] && jobData.excludedRelicSubstats.includes(statKey)) {
+                            const stat = STATS[statKey];
+                            failures.push(err(`Stat ${stat.fullName} is not available on ${jobData.combatRole?.toLowerCase() ?? jobData.type.toLowerCase()} relics.`));
                         }
                     }
                 }
@@ -211,10 +210,11 @@ function getRelicStatModelForPartial(gearItem: GearItem, baseParams: BaseParamMa
                     continue;
                 }
                 const cap = caps[stat as Substat];
+                const statInfo = STATS[stat];
                 if (current && cap && current > cap) {
                     out.push({
                         severity: 'error',
-                        description: `Stat ${STAT_ABBREVIATIONS[stat as Substat]} must be ${cap} or lower.`,
+                        description: `Stat ${statInfo.abbreviation} must be ${cap} or lower.`,
                     });
                 }
             }

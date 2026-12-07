@@ -1,5 +1,5 @@
 import {CharacterGearSet} from "@xivgear/core/gear";
-import {STAT_ABBREVIATIONS, STAT_DISPLAY_ORDER} from "@xivgear/xivmath/xivconstants";
+import {COMBAT_STAT_DISPLAY_ORDER, STATS} from "@xivgear/xivmath/xivconstants";
 import {RawStatKey, RawStats} from "@xivgear/xivmath/geartypes";
 import {
     critDmg,
@@ -180,7 +180,7 @@ export class StatTierDisplay extends HTMLDivElement {
     }
 
     refresh(gearSet: CharacterGearSet) {
-        let relevantStats = STAT_DISPLAY_ORDER.filter(stat => this.sheet.isStatRelevant(stat));
+        let relevantStats = COMBAT_STAT_DISPLAY_ORDER.filter(stat => this.sheet.isStatRelevant(stat));
         if (this.sheet.ilvlSync && !relevantStats.includes('vitality')) {
             relevantStats = ['vitality', ...relevantStats];
         }
@@ -234,18 +234,19 @@ export class StatTierDisplay extends HTMLDivElement {
     }
 
 
-    private getStatTiering(stat: RawStatKey, set: CharacterGearSet): TieringDisplay[] {
+    private getStatTiering(statKey: RawStatKey, set: CharacterGearSet): TieringDisplay[] {
         const computed = set.computedStats;
         const levelStats = computed.levelStats;
         const jobStats = computed.jobStats;
-        const curVal = computed[stat];
-        const abbrev = STAT_ABBREVIATIONS[stat];
+        const curVal = computed[statKey];
+        const stat = STATS[statKey];
+        const abbrev = stat.abbreviation;
         const gcdOver = jobStats.gcdDisplayOverrides?.(this.sheet.level);
         const makeTiering = (rawFormula: ((value: number) => number)) => {
             return (offset: number) => this.getCombinedTiering(curVal + offset, rawFormula);
         };
         const relevantMateria = set.sheet.relevantMateria
-            .filter(materia => materia.primaryStat === stat)
+            .filter(materia => materia.primaryStat === statKey)
             .sort((a, b) => (b.primaryStatValue - a.primaryStatValue));
         let extraOffsets: TieringOffset[];
 
@@ -258,15 +259,15 @@ export class StatTierDisplay extends HTMLDivElement {
             const multipliers = [3, 2, 1, -1, -2, -3];
             extraOffsets = multipliers.map(multiplier => {
                 const valueRaw = multiplier * materiaValue;
-                const before = computed[stat];
+                const before = computed[statKey];
                 const bonuses: Partial<RawStats> = {};
-                bonuses[stat] = valueRaw;
+                bonuses[statKey] = valueRaw;
                 // We need it to use this path instead of just adding, because we want to account for potential
                 // uncapped food.
                 const after = computed.withModifications(() => {
                 }, {
                     extraGearBonuses: bonuses,
-                })[stat];
+                })[statKey];
                 const valueAdjusted = after - before;
                 const multiplierStr = multiplier < 0 ? multiplier.toString() : '+' + multiplier.toString();
                 // Get the roman numeral part of the materia name
@@ -281,14 +282,14 @@ export class StatTierDisplay extends HTMLDivElement {
             });
         }
 
-        switch (stat) {
+        switch (statKey) {
             case "strength":
             case "dexterity":
             case "intelligence":
             case "mind":
                 return [{
                     label: abbrev,
-                    fullName: stat + ' multiplier',
+                    fullName: statKey + ' multiplier',
                     description: 'Damage multiplier from primary stat',
                     tieringFunc: makeTiering(value => mainStatMulti(levelStats, jobStats, value)),
                     extraOffsets: extraOffsets,
@@ -304,7 +305,7 @@ export class StatTierDisplay extends HTMLDivElement {
             case "determination":
                 return [{
                     label: abbrev,
-                    fullName: stat + ' multiplier',
+                    fullName: statKey + ' multiplier',
                     description: 'Damage multiplier from Determination',
                     tieringFunc: makeTiering(value => detDmg(levelStats, value)),
                     extraOffsets: extraOffsets,
@@ -415,13 +416,13 @@ export class StatTierDisplay extends HTMLDivElement {
             case "tenacity":
                 return [{
                     label: abbrev + ' Dmg',
-                    fullName: stat + ' multiplier',
+                    fullName: statKey + ' multiplier',
                     description: 'Damage multiplier from Tenacity',
                     tieringFunc: makeTiering(value => tenacityDmg(levelStats, value)),
                     extraOffsets: extraOffsets,
                 }, {
                     label: abbrev + ' Def',
-                    fullName: stat + ' mitigation',
+                    fullName: statKey + ' mitigation',
                     description: 'Damage reduction from Tenacity',
                     tieringFunc: makeTiering(value => tenacityIncomingDmg(levelStats, value)),
                     extraOffsets: extraOffsets,

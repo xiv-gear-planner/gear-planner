@@ -3,15 +3,15 @@ import {
     bluWdfromInt,
     DEFAULT_MATERIA_ACCEPTABLE_OVERCAP_LOSS,
     EMPTY_STATS,
-    FAKE_MAIN_STATS,
+    COMBAT_FAKE_MAIN_STATS,
     getLevelStats,
     getRaceStats,
     JobName,
-    MAIN_STATS,
+    COMBAT_MAIN_STATS,
     MateriaSubstat,
     NORMAL_GCD,
     RaceName,
-    SPECIAL_SUB_STATS
+    COMBAT_SPECIAL_SUB_STATS
 } from "@xivgear/xivmath/xivconstants";
 import {
     cloneEquipmentSet,
@@ -47,7 +47,7 @@ import {addStats, finalizeStats, finalizeStatsInt, getBaseMainStat} from "@xivge
 import {GearPlanSheet} from "./sheet";
 import {isMateriaAllowed} from "./materia/materia_utils";
 
-const ALL_ITEM_BONUS_STATS = [...MAIN_STATS, ...ALL_SUB_STATS];
+const ALL_ITEM_BONUS_STATS = [...COMBAT_MAIN_STATS, ...ALL_SUB_STATS];
 
 export function nonEmptyRelicStats(stats: RelicStats | undefined): boolean {
     return (stats && !Object.values(stats).every(val => !val)) ?? false;
@@ -682,13 +682,13 @@ export class CharacterGearSet {
         const gearIntStat = combinedStats.intelligence;
 
         // Base stats based on job and level
-        for (const statKey of MAIN_STATS) {
+        for (const statKey of COMBAT_MAIN_STATS) {
             combinedStats[statKey] += getBaseMainStat(levelStats, classJobStats, statKey);
         }
-        for (const statKey of FAKE_MAIN_STATS) {
+        for (const statKey of COMBAT_FAKE_MAIN_STATS) {
             combinedStats[statKey] += Math.floor(levelStats.baseMainStat);
         }
-        for (const statKey of SPECIAL_SUB_STATS) {
+        for (const statKey of COMBAT_SPECIAL_SUB_STATS) {
             combinedStats[statKey] += Math.floor(levelStats.baseSubStat);
         }
 
