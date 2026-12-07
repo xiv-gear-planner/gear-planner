@@ -13,7 +13,7 @@ import {
     JOB_DATA,
     JobName,
     LEVEL_ITEMS,
-    MateriaStatInfoKey,
+    MateriaSubstat,
     RaceName,
     SPECIAL_STAT_KEYS,
     SPECIAL_STATS_MAPPING,
@@ -1455,7 +1455,7 @@ export class GearPlanSheet {
      * @param stat
      * @param meldSlot
      */
-    getBestMateria(stat: MateriaStatInfoKey, meldSlot: MeldableMateriaSlot): Materia | undefined {
+    getBestMateria(stat: MateriaSubstat, meldSlot: MeldableMateriaSlot): Materia | undefined {
         const materiaFilter = (materia: Materia) => {
             return isMateriaAllowed(materia, meldSlot.materiaSlot) && materia.primaryStat === stat;
         };

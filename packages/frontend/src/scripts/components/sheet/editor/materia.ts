@@ -13,7 +13,7 @@ import {
 import {
     DEFAULT_MATERIA_ACCEPTABLE_OVERCAP_LOSS,
     MATERIA_SUBSTAT_KEYS,
-    MateriaStatInfoKey,
+    MateriaSubstat,
     MAX_GCD,
     STATS
 } from "@xivgear/xivmath/xivconstants";
@@ -333,8 +333,8 @@ export class SlotMateriaManagerPopup extends HTMLElement {
     private renderTable(): HTMLTableElement {
         const showAllGrades = this.showAllGrades;
         const allMateria = this.sheet.getRelevantMateriaFor(this.materiaSlot, !showAllGrades);
-        const typeMap: { [K in MateriaStatInfoKey]?: Materia[] } = {};
-        const seenStats = new Set<MateriaStatInfoKey>();
+        const typeMap: { [K in MateriaSubstat]?: Materia[] } = {};
+        const seenStats = new Set<MateriaSubstat>();
         const grades: number[] = [];
         for (const materia of allMateria) {
             (typeMap[materia.primaryStat] = typeMap[materia.primaryStat] ?? []).push(materia);
@@ -614,7 +614,7 @@ class MateriaDragger extends HTMLElement {
     index: number;
     readonly inner: HTMLElement;
 
-    constructor(public stat: MateriaStatInfoKey, index: number) {
+    constructor(public stat: MateriaSubstat, index: number) {
         super();
         const statInfo = STATS[stat];
         this.classList.add('materia-prio-dragger');

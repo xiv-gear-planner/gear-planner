@@ -13,7 +13,7 @@ import {RawBonusStats} from "./xivstats";
 
 export * from "./xiv_stat_constants";
 export type {
-    MateriaStatInfoKey,
+    MateriaSubstat,
     SpecialStatInfo,
     SpecialStatKey,
     StatInfo,

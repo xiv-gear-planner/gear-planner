@@ -2,7 +2,7 @@ import {
     ALL_COMBAT_SUB_STATS,
     JobName,
     COMBAT_MAIN_STATS,
-    MateriaStatInfoKey,
+    MateriaSubstat,
     RaceName,
     SupportedLevel
 } from "./xivconstants";
@@ -279,7 +279,7 @@ export interface Materia extends XivCombatItem {
     /**
      * The stat given by the materia
      */
-    primaryStat: MateriaStatInfoKey,
+    primaryStat: MateriaSubstat,
     /**
      * The value of the stat given by the materia
      */
@@ -592,7 +592,13 @@ export const COMBAT_ROLES = ['Healer', 'Melee', 'Ranged', 'Caster', 'Tank'] as c
 
 export type CombatRoleKey = typeof COMBAT_ROLES[number];
 
+/**
+ * Combat job main stats
+ */
 export type Mainstat = typeof COMBAT_MAIN_STATS[number];
+/**
+ * Combat job substats - name is 'Substat' for legacy reasons.
+ */
 export type Substat = typeof ALL_COMBAT_SUB_STATS[number];
 
 export const JOB_TYPES = ['Combat', 'DoH', 'DoL'] as const;
@@ -906,7 +912,7 @@ export interface SheetExport {
     /**
      * The materia auto-fill priority
      */
-    mfp?: MateriaStatInfoKey[],
+    mfp?: MateriaSubstat[],
     /**
      * The target GCD for materia auto-fill
      */
@@ -1259,10 +1265,10 @@ export type MateriaAutoFillController = {
     unequipUnlocked(): void;
 }
 
-export type MateriaWasteLimits = Partial<Record<MateriaStatInfoKey, number>>;
+export type MateriaWasteLimits = Partial<Record<MateriaSubstat, number>>;
 
 export interface MateriaAutoFillPrio {
-    statPrio: (MateriaStatInfoKey)[];
+    statPrio: (MateriaSubstat)[];
     minGcd: number;
     maxWaste: MateriaWasteLimits;
 }

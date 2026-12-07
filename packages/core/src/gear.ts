@@ -8,7 +8,7 @@ import {
     getRaceStats,
     JobName,
     COMBAT_MAIN_STATS,
-    MateriaStatInfoKey,
+    MateriaSubstat,
     NORMAL_GCD,
     RaceName,
     COMBAT_SPECIAL_SUB_STATS
@@ -1006,7 +1006,7 @@ export class CharacterGearSet {
      * @param slots Omit to fill all slots. Specify one or more slots to specifically fill those slots.
      */
     fillMateria(prio: MateriaAutoFillPrio, overwrite: boolean, slots?: EquipSlotKey[]) {
-        const statPrio: MateriaStatInfoKey[] = prio.statPrio;
+        const statPrio: MateriaSubstat[] = prio.statPrio;
         // If overwriting, first delete everything. We have to pre-delete everything so that the GCD-specific
         // logic won't remove SpS/SkS melds in materia on the first few items because it thinks we're good on speed
         // (since the materia are already there).

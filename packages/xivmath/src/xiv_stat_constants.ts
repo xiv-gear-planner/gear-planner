@@ -8,7 +8,7 @@ import {
     isMateriaRelevantStat
 } from './xiv_stat_helpers';
 import type {
-    MateriaStatInfoKey,
+    MateriaSubstat,
     SpecialStatInfo,
     SpecialStatKey,
     StatInfoByNumericId,
@@ -377,7 +377,7 @@ export const ALL_SUB_STATS: StatInfoKeysByMathType<'fake-main' | 'sub'>[] = getS
 /**
  * Materia-relevant stats in display order.
  */
-export const MATERIA_SUBSTAT_KEYS: MateriaStatInfoKey[] = getStatKeys(
+export const MATERIA_SUBSTAT_KEYS: MateriaSubstat[] = getStatKeys(
     STAT_INFO_VALUES,
     isMateriaRelevantStat,
     'display'
@@ -386,7 +386,7 @@ export const MATERIA_SUBSTAT_KEYS: MateriaStatInfoKey[] = getStatKeys(
 /**
  * Materia-eligible stats in the order used to fill materia automatically.
  */
-export const DefaultMateriaFillPrio: MateriaStatInfoKey[] = getStatKeys(
+export const DefaultMateriaFillPrio: MateriaSubstat[] = getStatKeys(
     STAT_INFO_VALUES,
     isMateriaRelevantStat,
     'defaultMateriaPrio'

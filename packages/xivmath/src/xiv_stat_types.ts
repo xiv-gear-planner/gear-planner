@@ -191,7 +191,7 @@ export type MateriaStatInfo = StatMatching<'materiaRelevant', true>;
 /**
  * Keys of stats that can be granted by materia.
  */
-export type MateriaStatInfoKey = StatKeyMatching<'materiaRelevant', true>;
+export type MateriaSubstat = StatKeyMatching<'materiaRelevant', true>;
 
 /**
  * Verify that declaration-filtered materia keys match the corresponding stat
@@ -199,7 +199,7 @@ export type MateriaStatInfoKey = StatKeyMatching<'materiaRelevant', true>;
  */
 // used only as type assertion
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-type MateriaStatInfoKeyTypeAssertion = Assert<TypeEqual<MateriaStatInfoKey, MateriaStatInfo['key']>>;
+type MateriaStatInfoKeyTypeAssertion = Assert<TypeEqual<MateriaSubstat, MateriaStatInfo['key']>>;
 
 /**
  * Union of keys for special stat environments.

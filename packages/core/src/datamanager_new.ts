@@ -5,7 +5,7 @@ import {
     MATERIA_LEVEL_MAX_NORMAL,
     MATERIA_LEVEL_MAX_OVERMELD,
     MATERIA_SLOTS_MAX,
-    MateriaStatInfoKey,
+    MateriaSubstat,
     statById,
     SupportedLevel
 } from "@xivgear/xivmath/xivconstants";
@@ -1107,7 +1107,7 @@ export function processRawMateriaInfo(data: ApiMateriaData): Materia[] {
             id: itemId,
             iconUrl: new URL(itemData.icon.url),
             stats: stats,
-            primaryStat: stat as MateriaStatInfoKey,
+            primaryStat: stat as MateriaSubstat,
             primaryStatValue: stats[stat],
             materiaGrade: grade,
             isHighGrade: (grade % 2) === 0 && grade >= 6,
