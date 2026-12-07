@@ -8,8 +8,7 @@ import {
     MateriaAutoFillController,
     MateriaAutoFillPrio,
     MateriaFillMode,
-    MeldableMateriaSlot,
-    RawStatKey
+    MeldableMateriaSlot
 } from "@xivgear/xivmath/geartypes";
 import {
     DEFAULT_MATERIA_ACCEPTABLE_OVERCAP_LOSS,
@@ -334,18 +333,18 @@ export class SlotMateriaManagerPopup extends HTMLElement {
     private renderTable(): HTMLTableElement {
         const showAllGrades = this.showAllGrades;
         const allMateria = this.sheet.getRelevantMateriaFor(this.materiaSlot, !showAllGrades);
-        const typeMap: { [K in RawStatKey]?: Materia[] } = {};
-        const stats: RawStatKey[] = [];
+        const typeMap: { [K in MateriaStatInfoKey]?: Materia[] } = {};
+        const seenStats = new Set<MateriaStatInfoKey>();
         const grades: number[] = [];
         for (const materia of allMateria) {
             (typeMap[materia.primaryStat] = typeMap[materia.primaryStat] ?? []).push(materia);
-            if (!stats.includes(materia.primaryStat)) {
-                stats.push(materia.primaryStat);
-            }
+            seenStats.add(materia.primaryStat);
             if (!grades.includes(materia.materiaGrade)) {
                 grades.push(materia.materiaGrade);
             }
         }
+
+        const stats = MATERIA_SUBSTAT_KEYS.filter(stat => seenStats.has(stat));
         grades.sort((grade1, grade2) => grade2 - grade1);
         const table = el("table");
         const body = table.createTBody();

@@ -175,6 +175,8 @@ export type StatInfoValuesForMathAndJobType<MathType extends StatMathType, JobTy
 
 /**
  * Keys of stats matching both a calculation type and a relevant job type.
+ *
+ * @internal Used as a type helper for stat lists, not as a schema definition.
  */
 export type StatInfoKeysForMathAndJobType<MathType extends StatMathType, JobType extends StatJobType> = {
     [Key in StatKey]: StatInfoDeclarations[Key]['statMathType'] extends MathType
