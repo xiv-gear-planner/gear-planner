@@ -1,10 +1,9 @@
 import {
-    FAKE_MAIN_STATS,
+    ALL_COMBAT_SUB_STATS,
     JobName,
-    MAIN_STATS,
+    COMBAT_MAIN_STATS,
     MateriaSubstat,
     RaceName,
-    SPECIAL_SUB_STATS,
     SupportedLevel
 } from "./xivconstants";
 
@@ -593,8 +592,14 @@ export const COMBAT_ROLES = ['Healer', 'Melee', 'Ranged', 'Caster', 'Tank'] as c
 
 export type CombatRoleKey = typeof COMBAT_ROLES[number];
 
-export type Mainstat = typeof MAIN_STATS[number];
-export type Substat = (typeof FAKE_MAIN_STATS[number] | typeof SPECIAL_SUB_STATS[number]);
+/**
+ * Combat job main stats
+ */
+export type Mainstat = typeof COMBAT_MAIN_STATS[number];
+/**
+ * Combat job substats - name is 'Substat' for legacy reasons.
+ */
+export type Substat = typeof ALL_COMBAT_SUB_STATS[number];
 
 export const JOB_TYPES = ['Combat', 'DoH', 'DoL'] as const;
 export type JobType = typeof JOB_TYPES[number];
@@ -745,7 +750,7 @@ export type GcdDisplayOverride = {
 }
 
 export type JobMultipliers = {
-    [K in typeof MAIN_STATS[number]]: number
+    [K in typeof COMBAT_MAIN_STATS[number]]: number
 } & {
     hp: number
 }

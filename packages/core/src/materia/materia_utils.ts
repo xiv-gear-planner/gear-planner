@@ -1,5 +1,5 @@
 import {Materia, MateriaFillMode, MateriaSlot} from "@xivgear/xivmath/geartypes";
-import {STAT_ABBREVIATIONS} from "@xivgear/xivmath/xivconstants";
+import {STATS} from "@xivgear/xivmath/xivconstants";
 
 
 export function isMateriaAllowed(materia: Materia, materiaSlot: MateriaSlot) {
@@ -15,7 +15,8 @@ export function isMateriaAllowed(materia: Materia, materiaSlot: MateriaSlot) {
 }
 
 export function materiaShortLabel(materia: Materia) {
-    return `${materia.primaryStatValue} ${STAT_ABBREVIATIONS[materia.primaryStat]}`;
+    const stat = STATS[materia.primaryStat];
+    return `${materia.primaryStatValue} ${stat.abbreviation}`;
 }
 
 export const MATERIA_FILL_MODE_NAMES: Record<MateriaFillMode, string> = {

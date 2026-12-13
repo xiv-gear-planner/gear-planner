@@ -1,27 +1,26 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // TODO: get back to fixing this at some point
 import {
-    ALL_COMBAT_STATS,
     ALL_COMBAT_SUB_STATS,
     ALL_JOBS,
     CURRENT_MAX_LEVEL,
     DEFAULT_MATERIA_ACCEPTABLE_OVERCAP_LOSS,
     defaultItemDisplaySettings,
     DefaultMateriaFillPrio,
-    DOH_STATS,
-    DOL_STATS,
     getClassJobStats,
     getDefaultDisplaySettings,
     getRaceStats,
     JOB_DATA,
     JobName,
     LEVEL_ITEMS,
-    MAIN_STATS,
     MateriaSubstat,
     RaceName,
     SPECIAL_STAT_KEYS,
     SPECIAL_STATS_MAPPING,
     SpecialStatKey,
+    StatInfo,
+    StatKey,
+    STATS,
     SupportedLevel
 } from "@xivgear/xivmath/xivconstants";
 import {
@@ -1167,12 +1166,25 @@ export class GearPlanSheet {
      * * If it is a substat, it is not filtered out by the job.
      * * If it is gear haste, it is only relevant if we have an active special stat which cares about haste.
      *
-     * @param stat
+     * @param statToCheck The stat or key for a stat. If null/undefined or an invalid value, returns false.
      * @param job overrides the job, useful for multi-job sheets
      */
-    isStatRelevant(stat: RawStatKey | undefined | null, job: JobName = this.classJobName): boolean {
+    isStatRelevant(statToCheck: StatKey | StatInfo | undefined | null, job: JobName = this.classJobName): boolean {
         // TODO: more things should
-        if (stat === undefined || stat === null) {
+        if (statToCheck === undefined || statToCheck === null) {
+            return false;
+        }
+        let statKey: StatKey;
+        let stat: StatInfo;
+        if (typeof statToCheck === 'string') {
+            statKey = statToCheck;
+            stat = STATS[statKey];
+        }
+        else {
+            statKey = statToCheck.key;
+            stat = statToCheck;
+        }
+        if (!stat) {
             return false;
         }
         const classJobEarlyStats = getClassJobStats(job);
@@ -1180,36 +1192,33 @@ export class GearPlanSheet {
             // Not sure what the best way to handle this is
             return true;
         }
-        // TODO
-        if (stat === 'vitality') {
+        if (!stat.isRelevantTo(classJobEarlyStats.type)) {
+            return false;
+        }
+        // Vitality is a main stat, but is not any job's main stat, so it would be treated as irrelevant.
+        // However, we want it to show, because HP matters.
+        if (statKey === 'vitality') {
             return true;
         }
-        switch (classJobEarlyStats.type) {
-            case "Combat":
-                if (DOH_STATS.includes(stat as typeof DOH_STATS[number]) || DOL_STATS.includes(stat as typeof DOL_STATS[number])) {
+        if (classJobEarlyStats.type === "Combat") {
+            if (stat.statMathType === 'true-main') {
+                return (statKey === classJobEarlyStats.mainStat);
+            }
+            if (statKey === 'gearHaste') {
+                const specialStat = this.activeSpecialStat;
+                if (specialStat === null) {
                     return false;
                 }
-                if (MAIN_STATS.includes(stat as typeof MAIN_STATS[number])) {
-                    return (stat === classJobEarlyStats.mainStat);
-                }
-                if (stat === 'gearHaste') {
-                    const specialStat = this.activeSpecialStat;
-                    if (specialStat === null) {
-                        return false;
-                    }
-                    return SPECIAL_STATS_MAPPING[specialStat]?.showHaste ?? false;
-                }
-                if (classJobEarlyStats.irrelevantSubstats) {
-                    return !classJobEarlyStats.irrelevantSubstats.includes(stat as Substat);
-                }
-                else {
-                    return ALL_COMBAT_STATS.includes(stat as typeof ALL_COMBAT_STATS[number]);
-                }
-            case "DoH":
-                return DOH_STATS.includes(stat as typeof DOH_STATS[number]);
-            case "DoL":
-                return DOL_STATS.includes(stat as typeof DOL_STATS[number]);
+                return SPECIAL_STATS_MAPPING[specialStat]?.showHaste ?? false;
+            }
+            if (classJobEarlyStats.irrelevantSubstats) {
+                return !classJobEarlyStats.irrelevantSubstats.includes(statKey as Substat);
+            }
+            else {
+                return stat.statMathType !== 'other';
+            }
         }
+        return true;
     }
 
     /**

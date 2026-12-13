@@ -31,14 +31,7 @@ import {
     TableSelectionModel,
     TitleRow
 } from "@xivgear/common-ui/table/tables";
-import {
-    ALL_COMBAT_SUB_STATS,
-    formatAcquisitionSource,
-    MateriaSubstat,
-    MateriaSubstats,
-    MAX_ILVL,
-    STAT_ABBREVIATIONS
-} from "@xivgear/xivmath/xivconstants";
+import {ALL_COMBAT_SUB_STATS, formatAcquisitionSource, MAX_ILVL, STATS} from "@xivgear/xivmath/xivconstants";
 import {
     el,
     FieldBoundCheckBox,
@@ -244,19 +237,19 @@ export class SpecialistBonusTable extends CustomTable<string, TableSelectionMode
             },
             {
                 shortName: 'cp',
-                displayName: STAT_ABBREVIATIONS.cp,
+                displayName: STATS.cp.abbreviation,
                 getter: () => 15,
                 fixedWidth: 36,
             },
             {
                 shortName: 'craftsmanship',
-                displayName: STAT_ABBREVIATIONS.craftsmanship,
+                displayName: STATS.craftsmanship.abbreviation,
                 getter: () => 20,
                 fixedWidth: 36,
             },
             {
                 shortName: 'control',
-                displayName: STAT_ABBREVIATIONS.control,
+                displayName: STATS.control.abbreviation,
                 getter: () => 20,
                 fixedWidth: 36,
             },
@@ -322,22 +315,23 @@ function foodTableStatViewColumn(sheet: GearPlanSheet, set: CharacterGearSet, it
     };
 }
 
-function foodTableStatColumn(sheet: GearPlanSheet, set: CharacterGearSet, stat: RawStatKey, highlightPrimarySecondary: boolean = false): CustomColumnSpec<FoodItem, unknown, unknown> {
+function foodTableStatColumn(sheet: GearPlanSheet, set: CharacterGearSet, statKey: RawStatKey, highlightPrimarySecondary: boolean = false): CustomColumnSpec<FoodItem, unknown, unknown> {
+    const stat = STATS[statKey];
     return col({
-        shortName: stat,
-        displayName: STAT_ABBREVIATIONS[stat],
+        shortName: statKey,
+        displayName: stat.abbreviation,
         getter: item => {
             return {
-                ...item.bonuses[stat],
-                effective: set.getEffectiveFoodBonuses(item)[stat],
+                ...item.bonuses[statKey],
+                effective: set.getEffectiveFoodBonuses(item)[statKey],
             } satisfies FoodStatBonusWithEffective;
         },
         renderer: statBonusDisplay,
-        condition: () => sheet.isStatRelevant(stat),
+        condition: () => sheet.isStatRelevant(statKey),
         colStyler: (value, cell, node) => {
             cell.classList.add('food-stat-col');
             if (highlightPrimarySecondary) {
-                foodStatCellStyler(cell, stat);
+                foodStatCellStyler(cell, statKey);
             }
             addFoodCellTooltip(value, cell);
         },
@@ -345,23 +339,24 @@ function foodTableStatColumn(sheet: GearPlanSheet, set: CharacterGearSet, stat: 
 
 }
 
-function medicineTableStatColumn(sheet: GearPlanSheet, set: CharacterGearSet, stat: RawStatKey, highlightPrimarySecondary: boolean = false): CustomColumnSpec<MedicineItem, unknown, unknown> {
+function medicineTableStatColumn(sheet: GearPlanSheet, set: CharacterGearSet, statKey: RawStatKey, highlightPrimarySecondary: boolean = false): CustomColumnSpec<MedicineItem, unknown, unknown> {
+    const stat = STATS[statKey];
     return col({
-        shortName: stat,
-        displayName: STAT_ABBREVIATIONS[stat],
+        shortName: statKey,
+        displayName: stat.abbreviation,
         getter: item => {
-            const bonus = item.bonuses[stat];
+            const bonus = item.bonuses[statKey];
             return bonus ? {
                 ...bonus,
-                effective: set.getEffectiveMedicineBonuses(item)[stat],
+                effective: set.getEffectiveMedicineBonuses(item)[statKey],
             } satisfies FoodStatBonusWithEffective : undefined;
         },
         renderer: (value: FoodStatBonusWithEffective | undefined) => value ? statBonusDisplay(value) : document.createTextNode(""),
-        condition: () => sheet.isStatRelevant(stat),
+        condition: () => sheet.isStatRelevant(statKey),
         colStyler: (value, cell) => {
             cell.classList.add('food-stat-col');
             if (highlightPrimarySecondary) {
-                foodStatCellStyler(cell, stat);
+                foodStatCellStyler(cell, statKey);
             }
             if (value) {
                 addFoodCellTooltip(value, cell);
@@ -869,16 +864,17 @@ class RelicCellInfo {
     }
 }
 
-function itemTableStatColumn(sheet: GearPlanSheet, set: CharacterGearSet, stat: RawStatKey, highlightPrimarySecondary: boolean = false): CustomColumnSpec<GearSlotItem, ItemSingleStatDetail | RelicCellInfo | 'relic-zero', unknown> {
+function itemTableStatColumn(sheet: GearPlanSheet, set: CharacterGearSet, statKey: RawStatKey, highlightPrimarySecondary: boolean = false): CustomColumnSpec<GearSlotItem, ItemSingleStatDetail | RelicCellInfo | 'relic-zero', unknown> {
+    const stat = STATS[statKey];
     return {
-        shortName: stat,
-        displayName: STAT_ABBREVIATIONS[stat],
+        shortName: statKey,
+        displayName: stat.abbreviation,
         getter: slotItem => {
             const item = slotItem.item;
             // If custom relic, and the value is editable, then
             if (item.isCustomRelic
-                && item.stats[stat] === 0
-                && MateriaSubstats.includes(stat as MateriaSubstat)) {
+                && item.stats[statKey] === 0
+                && stat.materiaRelevant) {
                 const currentEquipment: EquippedItem = set.equipment[slotItem.slotId];
                 const preview = set.toEquippedItem(item);
                 // If not equipped, and there is a saved set of stats for that relic, display them
@@ -892,20 +888,20 @@ function itemTableStatColumn(sheet: GearPlanSheet, set: CharacterGearSet, stat: 
                     }))) {
                         return 'relic-zero';
                     }
-                    return set.getEquipStatDetail(preview, stat);
+                    return set.getEquipStatDetail(preview, statKey);
                 }
                 // If it is equipped, then display the relic cell editor.
                 // Use currentEquipment so that recent changes to the relic stats will be reflecjted.
-                return new RelicCellInfo(set, currentEquipment.gearItem, slotItem.slotId, stat as Substat, set.getStatDetail(slotItem.slotId, stat), !item.relicStatModel.excludedStats.includes(stat as Substat));
+                return new RelicCellInfo(set, currentEquipment.gearItem, slotItem.slotId, statKey as Substat, set.getStatDetail(slotItem.slotId, statKey), !item.relicStatModel.excludedStats.includes(statKey as Substat));
             }
             else {
                 // Not a relic, or not an editable stat. Display normally
                 const selected = set.getItemInSlot(slotItem.slotId) === item;
                 if (selected) {
-                    return set.getStatDetail(slotItem.slotId, stat);
+                    return set.getStatDetail(slotItem.slotId, statKey);
                 }
                 else {
-                    return set.getEquipStatDetail(set.toEquippedItem(item), stat);
+                    return set.getEquipStatDetail(set.toEquippedItem(item), statKey);
                 }
             }
         },
@@ -920,7 +916,7 @@ function itemTableStatColumn(sheet: GearPlanSheet, set: CharacterGearSet, stat: 
                     }
                     // If read-only, display stat normally
                     if (sheet.isViewOnly) {
-                        const cap = equipment.gearItem.statCaps[stat];
+                        const cap = equipment.gearItem.statCaps[statKey];
                         if (cap) {
                             return document.createTextNode(Math.min(equipment.relicStats[value.stat] ?? 0, cap).toString());
                         }
@@ -942,7 +938,7 @@ function itemTableStatColumn(sheet: GearPlanSheet, set: CharacterGearSet, stat: 
             }
             else {
                 if (rowValue.item.isCustomRelic) {
-                    if (rowValue.item.relicStatModel.excludedStats.includes(stat as Substat)) {
+                    if (rowValue.item.relicStatModel.excludedStats.includes(statKey as Substat)) {
                         return document.createTextNode('-');
                     }
                 }
@@ -950,22 +946,22 @@ function itemTableStatColumn(sheet: GearPlanSheet, set: CharacterGearSet, stat: 
             }
         },
         initialWidth: 33,
-        condition: () => sheet.isStatRelevant(stat),
+        condition: () => sheet.isStatRelevant(statKey),
         colStyler: (value, cell, node) => {
             if (highlightPrimarySecondary) {
                 if (value instanceof RelicCellInfo) {
                     if (sheet.isViewOnly) {
-                        applyStatCellStyles(cell, value.statDetail, stat);
+                        applyStatCellStyles(cell, value.statDetail, statKey);
                     }
                     else {
                         removeStatCellStyles(cell);
                     }
                 }
                 else if (value !== 'relic-zero') {
-                    applyStatCellStyles(cell, value, stat);
+                    applyStatCellStyles(cell, value, statKey);
                     const item = cell.dataItem.item;
                     // These items are a bit weird in that they don't really have a "big" or "small" stat
-                    if (item.stats.extraMainStat && stat === set.classJobStats.mainStat) {
+                    if (item.stats.extraMainStat && statKey === set.classJobStats.mainStat) {
                         if (item.unsyncedVersion.stats.extraMainStat === item.unsyncedVersion.statCaps.extraMainStat) {
                             cell.classList.add('primary');
                         }
@@ -973,7 +969,7 @@ function itemTableStatColumn(sheet: GearPlanSheet, set: CharacterGearSet, stat: 
                             cell.classList.add('secondary');
                         }
                     }
-                    else if (item.stats.extraSecondaryStat && stat === set.classJobStats.secondaryStat) {
+                    else if (item.stats.extraSecondaryStat && statKey === set.classJobStats.secondaryStat) {
                         if (item.unsyncedVersion.stats.extraSecondaryStat === item.unsyncedVersion.statCaps.extraSecondaryStat) {
                             cell.classList.add('primary');
                         }
@@ -994,10 +990,10 @@ function itemTableStatColumn(sheet: GearPlanSheet, set: CharacterGearSet, stat: 
                 // after syncing down and such
                 if (!currentEquipment || currentEquipment.gearItem !== value.item) {
                     const preview = set.toEquippedItem(value.item);
-                    const statDetail = set.getEquipStatDetail(preview, stat);
+                    const statDetail = set.getEquipStatDetail(preview, statKey);
                     return statCellTitle(statDetail);
                 }
-                return statCellTitle(set.getStatDetail(value.slotId, stat));
+                return statCellTitle(set.getStatDetail(value.slotId, statKey));
             }
             else if (value !== 'relic-zero') {
                 return statCellTitle(value);
@@ -1915,7 +1911,7 @@ export function itemIconRenderer<RowType>(): CellRenderer<RowType, XivItem> {
             },
             props: {
                 src: lr,
-                srcset : `${lr} 1.3x, ${hr} 2x`,
+                srcset: `${lr} 1.3x, ${hr} 2x`,
             },
             class: 'item-icon',
         });

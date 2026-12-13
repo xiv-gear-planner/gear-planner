@@ -989,6 +989,7 @@
       "type": "object"
     },
     "Mainstat": {
+      "description": "Keys of stats matching both a calculation type and a relevant job type.",
       "enum": [
         "strength",
         "dexterity",
@@ -1087,7 +1088,8 @@
       },
       "type": "object"
     },
-    "MateriaSubstat": {
+    "MateriaStatInfoKey": {
+      "description": "Keys of stats that can be granted by materia.",
       "enum": [
         "determination",
         "piety",
@@ -1775,7 +1777,7 @@
         "mfp": {
           "description": "The materia auto-fill priority",
           "items": {
-            "$ref": "#/definitions/MateriaSubstat"
+            "$ref": "#/definitions/MateriaStatInfoKey"
           },
           "type": "array"
         },
@@ -1895,7 +1897,7 @@
         "mfp": {
           "description": "The materia auto-fill priority",
           "items": {
-            "$ref": "#/definitions/MateriaSubstat"
+            "$ref": "#/definitions/MateriaStatInfoKey"
           },
           "type": "array"
         },
@@ -2020,6 +2022,7 @@
       "type": "object"
     },
     "Substat": {
+      "description": "Keys of stats matching both a calculation type and a relevant job type.",
       "enum": [
         "determination",
         "piety",

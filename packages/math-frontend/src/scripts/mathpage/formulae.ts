@@ -24,14 +24,14 @@ import {
     wdMulti
 } from "@xivgear/xivmath/xivmath";
 import {
+    COMBAT_MAIN_STATS,
     getClassJobStats,
     JOB_DATA,
     JobName,
     LEVEL_ITEMS,
-    MAIN_STATS,
     MAX_ILVL,
-    STAT_ABBREVIATIONS,
-    STAT_FULL_NAMES,
+    STAT_INFO_VALUES,
+    STATS,
     SupportedLevel
 } from "@xivgear/xivmath/xivconstants";
 import {Func, GeneralSettings, MathFormula, registerFormula} from "./math_main";
@@ -175,11 +175,11 @@ const meldParamOptions = [
     },
 ] as const;
 
-const baseParamOptions = (Object.keys(STAT_FULL_NAMES) as RawStatKey[])
-    .filter(stat => stat !== 'gearHaste')
+const baseParamOptions = STAT_INFO_VALUES
+    .filter(stat => stat.key !== 'gearHaste')
     .map(stat => ({
-        label: STAT_FULL_NAMES[stat],
-        value: stat,
+        label: stat.fullName,
+        value: stat.key,
     }));
 
 const slotOptions = OccGearSlots.map(slot => ({
@@ -753,11 +753,12 @@ export function registerFormulae() {
                 const stats = await getClassJobStatsFull(gen.classJob);
                 return [stats] as const;
             },
-        }), ...([...MAIN_STATS, 'hp'] as const).map(stat => {
+        }), ...([...COMBAT_MAIN_STATS, 'hp'] as const).map(statKey => {
+            const stat = STATS[statKey];
             return formula({
-                name: STAT_ABBREVIATIONS[stat],
+                name: stat.abbreviation,
                 excludeFormula: true,
-                fn: (jobData: JobData) => jobData.jobStatMultipliers[stat],
+                fn: (jobData: JobData) => jobData.jobStatMultipliers[statKey],
                 async argExtractor(arg, gen: GeneralSettings) {
                     const stats = await getClassJobStatsFull(gen.classJob);
                     return [stats] as const;

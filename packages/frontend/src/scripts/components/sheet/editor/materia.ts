@@ -8,16 +8,14 @@ import {
     MateriaAutoFillController,
     MateriaAutoFillPrio,
     MateriaFillMode,
-    MeldableMateriaSlot,
-    RawStatKey
+    MeldableMateriaSlot
 } from "@xivgear/xivmath/geartypes";
 import {
     DEFAULT_MATERIA_ACCEPTABLE_OVERCAP_LOSS,
+    MATERIA_SUBSTAT_KEYS,
     MateriaSubstat,
-    MateriaSubstats,
     MAX_GCD,
-    STAT_ABBREVIATIONS,
-    STAT_FULL_NAMES
+    STATS
 } from "@xivgear/xivmath/xivconstants";
 import {
     el,
@@ -221,7 +219,8 @@ export class SlotMateriaManager extends HTMLElement {
             this.image.srcset = `${lr} 1.3x, ${hr} 2x`;
             this.image.style.display = 'block';
             const displayedNumber = Math.max(0, currentMat.primaryStatValue - this._overcap);
-            this.text.textContent = `${displayedNumber} ${STAT_ABBREVIATIONS[currentMat.primaryStat]}`;
+            const stat = STATS[currentMat.primaryStat];
+            this.text.textContent = `${displayedNumber} ${stat.abbreviation}`;
             this.classList.remove("materia-slot-empty");
             this.classList.add("materia-slot-full");
             title = formatMateriaTitle(currentMat);
@@ -311,7 +310,7 @@ export class MateriaCountDisplay extends HTMLElement {
 }
 
 export function formatMateriaTitle(materia: Materia): string {
-    return `${materia.nameTranslation}: +${materia.primaryStatValue} ${STAT_FULL_NAMES[materia.primaryStat]}`;
+    return `${materia.nameTranslation}: +${materia.primaryStatValue} ${STATS[materia.primaryStat].fullName}`;
 }
 
 function toRomanNumeral(grade: number) {
@@ -334,18 +333,18 @@ export class SlotMateriaManagerPopup extends HTMLElement {
     private renderTable(): HTMLTableElement {
         const showAllGrades = this.showAllGrades;
         const allMateria = this.sheet.getRelevantMateriaFor(this.materiaSlot, !showAllGrades);
-        const typeMap: { [K in RawStatKey]?: Materia[] } = {};
-        const stats: RawStatKey[] = [];
+        const typeMap: { [K in MateriaSubstat]?: Materia[] } = {};
+        const seenStats = new Set<MateriaSubstat>();
         const grades: number[] = [];
         for (const materia of allMateria) {
             (typeMap[materia.primaryStat] = typeMap[materia.primaryStat] ?? []).push(materia);
-            if (!stats.includes(materia.primaryStat)) {
-                stats.push(materia.primaryStat);
-            }
+            seenStats.add(materia.primaryStat);
             if (!grades.includes(materia.materiaGrade)) {
                 grades.push(materia.materiaGrade);
             }
         }
+
+        const stats = MATERIA_SUBSTAT_KEYS.filter(stat => seenStats.has(stat));
         grades.sort((grade1, grade2) => grade2 - grade1);
         const table = el("table");
         const body = table.createTBody();
@@ -389,8 +388,9 @@ export class SlotMateriaManagerPopup extends HTMLElement {
 
         headerRow.appendChild(trashCell);
         headerRow.appendChild(lockCell);
-        for (const stat of stats) {
-            const headerCell = el("th", {classes: ['stat-' + stat, 'primary']}, [STAT_ABBREVIATIONS[stat]]);
+        for (const statKey of stats) {
+            const stat = STATS[statKey];
+            const headerCell = el("th", {classes: [`stat-${statKey}`, 'primary']}, [stat.abbreviation]);
             headerRow.appendChild(headerCell);
         }
         for (const grade of grades) {
@@ -587,17 +587,18 @@ export class MateriaAutoFillSettingsModal extends BaseModal {
         const prio: MateriaAutoFillPrio = prioController.prio;
         const maxWaste = writeProxy(prio.maxWaste, () => prioController.callback());
         const mats = sheet.relevantMateria;
-        const stats = MateriaSubstats.filter(stat => mats.some(materia => materia.primaryStat === stat));
+        const statKeys = MATERIA_SUBSTAT_KEYS.filter(stat => mats.some(materia => materia.primaryStat === stat));
 
-        for (const stat of stats) {
-            const input = new FieldBoundIntOrUndefField(maxWaste, stat, {
+        for (const statKey of statKeys) {
+            const stat = STATS[statKey];
+            const input = new FieldBoundIntOrUndefField(maxWaste, statKey, {
                 postValidators: [nonNegative],
             });
             input.classList.add('materia-max-waste-input');
             input.placeholder = String(DEFAULT_MATERIA_ACCEPTABLE_OVERCAP_LOSS);
-            input.title = `Maximum ${STAT_FULL_NAMES[stat]} points allowed to be wasted.`;
+            input.title = `Maximum ${stat.fullName} points allowed to be wasted.`;
             const row = quickElement('div', ['materia-max-waste-row'], [
-                labelFor(`${STAT_FULL_NAMES[stat]}:`, input),
+                labelFor(`${stat.fullName}:`, input),
                 input,
             ]);
             settings.appendChild(row);
@@ -615,20 +616,17 @@ class MateriaDragger extends HTMLElement {
 
     constructor(public stat: MateriaSubstat, index: number) {
         super();
+        const statInfo = STATS[stat];
         this.classList.add('materia-prio-dragger');
         this.classList.add('materia-dragger-stat-' + stat);
         this.index = index;
-        this.inner = document.createElement('div');
-        const span = document.createElement('span');
-        const abbrev = STAT_ABBREVIATIONS[stat];
+        const abbrev = statInfo.abbreviation;
+        const span = elt('span')`${abbrev}`;
         this.title = `Drag to change the priority of ${abbrev} materia relative to other types.`;
-        span.textContent = abbrev;
-        this.inner.appendChild(span);
-        this.inner.classList.add('materia-dragger-inner');
-        this.inner.classList.add('stat-' + stat);
-        // TODO: make something specifically for this
-        this.inner.classList.add('secondary');
-        this.inner.classList.add('color-stat-column');
+
+        this.inner = el('div', {
+            classes: ['materia-dragger-inner', `stat-${stat}`, 'secondary', 'color-stat-column'],
+        }, [span]);
         this.appendChild(this.inner);
         // this.draggable = true;
     }

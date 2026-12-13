@@ -15,10 +15,10 @@ import {
     quickElement,
     randomId
 } from "@xivgear/common-ui/components/util";
-import {ALL_COMBAT_STATS, ALL_COMBAT_SUB_STATS, STAT_ABBREVIATIONS, STAT_FULL_NAMES} from "@xivgear/xivmath/xivconstants";
+import {ALL_COMBAT_NORMAL_STATS, ALL_COMBAT_SUB_STATS, STATS} from "@xivgear/xivmath/xivconstants";
 import {BaseModal} from "@xivgear/common-ui/components/modal";
 import {DropdownActionMenu} from "../general/dropdown_actions_menu";
-import {NormalOccGearSlots, RawStats, Substat} from "@xivgear/xivmath/geartypes";
+import {NormalOccGearSlots, RawStats} from "@xivgear/xivmath/geartypes";
 import {confirmDelete} from "@xivgear/common-ui/components/delete_confirm";
 import {CustomItem} from "@xivgear/core/customgear/custom_item";
 import {CustomFood} from "@xivgear/core/customgear/custom_food";
@@ -161,17 +161,18 @@ export class CustomItemTable extends CustomTable<CustomItem> {
                 headerStyler: setTitle('Number of restricted materia slots'),
                 colStyler: setTitle('Number of restricted materia slots'),
             },
-            ...ALL_COMBAT_STATS.map(stat => {
+            ...ALL_COMBAT_NORMAL_STATS.map(statKey => {
+                const stat = STATS[statKey];
                 return col({
-                    shortName: STAT_ABBREVIATIONS[stat],
-                    displayName: STAT_ABBREVIATIONS[stat],
+                    shortName: stat.abbreviation,
+                    displayName: stat.abbreviation,
                     getter: item => item,
                     renderer: (item: CustomItem) => {
                         const ilvlSyncInfo = sheet.ilvlSyncInfo(item.ilvl);
-                        const cap = ilvlSyncInfo.substatCap(item.occGearSlotName, stat, null);
+                        const cap = ilvlSyncInfo.substatCap(item.occGearSlotName, statKey, null);
                         // Small stat is ceil(big stat * 70%)
                         const suggestions = [cap];
-                        if (ALL_COMBAT_SUB_STATS.includes(stat as Substat)) {
+                        if (stat.isSubStat) {
                             suggestions.push(Math.ceil(cap * 0.7));
                         }
                         suggestions.push(0);
@@ -183,7 +184,7 @@ export class CustomItemTable extends CustomTable<CustomItem> {
 
                         const statsProxy = customStatsProxy(item.customData.stats);
 
-                        const field = new FieldBoundIntOrUndefField(statsProxy, stat, {
+                        const field = new FieldBoundIntOrUndefField(statsProxy, statKey, {
                             postValidators: [nonNegative],
                         });
                         field.placeholder = '0';
@@ -193,16 +194,16 @@ export class CustomItemTable extends CustomTable<CustomItem> {
                     },
                     initialWidth: 40,
                     colStyler: (_, cell) => {
-                        if (!this.sheet.isStatRelevantForCustomItems(stat)) {
+                        if (!this.sheet.isStatRelevantForCustomItems(statKey)) {
                             cell.classList.add('irrelevant-stat');
                         }
-                        cell.title = STAT_FULL_NAMES[stat];
+                        cell.title = stat.fullName;
                     },
                     headerStyler: (_, cell) => {
-                        if (!this.sheet.isStatRelevantForCustomItems(stat)) {
+                        if (!this.sheet.isStatRelevantForCustomItems(statKey)) {
                             cell.classList.add('irrelevant-stat');
                         }
-                        cell.title = STAT_FULL_NAMES[stat];
+                        cell.title = stat.fullName;
                     },
                 });
             }), col({
@@ -225,8 +226,8 @@ export class CustomItemTable extends CustomTable<CustomItem> {
                 },
             }),
             {
-                shortName: 'wdPhys',
-                displayName: 'WdP',
+                shortName: STATS.wdPhys.key,
+                displayName: STATS.wdPhys.abbreviation,
                 getter: item => item,
                 renderer: ifWeapon((item: CustomItem) => {
                     return new FieldBoundIntField(item.customData.stats, "wdPhys", {
@@ -234,11 +235,11 @@ export class CustomItemTable extends CustomTable<CustomItem> {
                     });
                 }),
                 initialWidth: 40,
-                headerStyler: setTitle('Physical Weapon Damage'),
-                colStyler: setTitle('Physical Weapon Damage'),
+                headerStyler: setTitle(STATS.wdPhys.fullName),
+                colStyler: setTitle(STATS.wdPhys.fullName),
             }, {
-                shortName: 'wdMag',
-                displayName: 'WdM',
+                shortName: STATS.wdMag.key,
+                displayName: STATS.wdMag.abbreviation,
                 getter: item => item,
                 renderer: ifWeapon((item: CustomItem) => {
                     return new FieldBoundIntField(item.customData.stats, "wdMag", {
@@ -246,8 +247,8 @@ export class CustomItemTable extends CustomTable<CustomItem> {
                     });
                 }),
                 initialWidth: 40,
-                headerStyler: setTitle('Magical Weapon Damage'),
-                colStyler: setTitle('Magical Weapon Damage'),
+                headerStyler: setTitle(STATS.wdMag.fullName),
+                colStyler: setTitle(STATS.wdMag.fullName),
             }, {
                 shortName: 'wDelay',
                 displayName: 'Wpn Dly',
@@ -435,7 +436,7 @@ export class CustomFoodTable extends CustomTable<CustomFood> {
                 displayName: '1st Stat',
                 getter: item => item,
                 renderer: (item: CustomFood) => {
-                    return new FieldBoundDataSelect(item.customData, 'primaryStat', value => value ? STAT_FULL_NAMES[value] : 'None', [null, ...ALL_COMBAT_SUB_STATS]);
+                    return new FieldBoundDataSelect(item.customData, 'primaryStat', value => value ? STATS[value].fullName : 'None', [null, ...ALL_COMBAT_SUB_STATS]);
                 },
                 initialWidth: 120,
                 headerStyler: setTitle('The primary sub-stat'),
@@ -465,7 +466,7 @@ export class CustomFoodTable extends CustomTable<CustomFood> {
                 displayName: '2nd Stat',
                 getter: item => item,
                 renderer: (item: CustomFood) => {
-                    return new FieldBoundDataSelect(item.customData, 'secondaryStat', value => value ? STAT_FULL_NAMES[value] : 'None', [null, ...ALL_COMBAT_SUB_STATS]);
+                    return new FieldBoundDataSelect(item.customData, 'secondaryStat', value => value ? STATS[value].fullName : 'None', [null, ...ALL_COMBAT_SUB_STATS]);
                 },
                 initialWidth: 120,
                 headerStyler: setTitle('The secondary sub-stat'),

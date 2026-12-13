@@ -2,7 +2,7 @@ import {CharacterGearSet, previewItemStatDetail} from "../gear";
 import {EwRelicStatModel, GearItem, RawStatKey, RawStats} from "@xivgear/xivmath/geartypes";
 import {expect} from 'chai';
 import {NewApiDataManager} from "../datamanager_new";
-import {ALL_COMBAT_JOBS, JOB_DATA, MAIN_STATS} from "@xivgear/xivmath/xivconstants";
+import {ALL_COMBAT_JOBS, JOB_DATA, COMBAT_MAIN_STATS} from "@xivgear/xivmath/xivconstants";
 import {HEADLESS_SHEET_PROVIDER} from "../sheet";
 
 
@@ -119,7 +119,7 @@ describe('bug #695 - offhands have wrong stats', () => {
                     failures.push(`Item ${item.name} i${item.ilvl} (${item.id}, ${item.occGearSlotName}) has substat ${primarySub} ${primarySubValue} !== ${primarySubCap} (computed cap)`);
                 }
                 // This includes vitality
-                MAIN_STATS.forEach(mainStat => {
+                COMBAT_MAIN_STATS.forEach(mainStat => {
                     const value = item.stats[mainStat];
                     if (value === 0) {
                         return;
