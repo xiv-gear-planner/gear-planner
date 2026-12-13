@@ -2,8 +2,18 @@ import {GearPlanSheet, HEADLESS_SHEET_PROVIDER} from "../../sheet";
 import {CharacterGearSet} from "../../gear";
 import {expect} from "chai";
 import {ALL_SUB_STATS, COMBAT_MAIN_STATS} from "@xivgear/xivmath/xivconstants";
+import {GearItem, MateriaSlot} from "@xivgear/xivmath/geartypes";
 
 const ALL_ITEM_BONUS_STATS = [...COMBAT_MAIN_STATS, ...ALL_SUB_STATS];
+
+// helper for creating fake items with specific materia slots
+function makeItemWithMateriaSlots(template: GearItem, id: number, materiaSlots: MateriaSlot[]): GearItem {
+    // Just inherit everything
+    const item = Object.create(template) as GearItem;
+    item.id = id;
+    item.materiaSlots = materiaSlots;
+    return item;
+}
 
 describe('alt items logic', () => {
     let sheet: GearPlanSheet;
@@ -29,11 +39,11 @@ describe('alt items logic', () => {
             setA.setEquip('RingLeft', uniqueRing1);
             setA.setEquip('RingRight', nonUniqueRing);
 
-            const ur1Alts = setA.getAltItemsFor(uniqueRing1);
+            const ur1Alts = setA.getAltItemsFor(setA.toEquippedItem(uniqueRing1));
             // This isn't actually equipped, but that doesn't matter
-            const ur2Alts = setA.getAltItemsFor(uniqueRing2);
-            const nuAlts = setA.getAltItemsFor(nonUniqueRing);
-            const wepAlts = setA.getAltItemsFor(i300WEP);
+            const ur2Alts = setA.getAltItemsFor(setA.toEquippedItem(uniqueRing2));
+            const nuAlts = setA.getAltItemsFor(setA.toEquippedItem(nonUniqueRing));
+            const wepAlts = setA.getAltItemsFor(setA.toEquippedItem(i300WEP));
 
             // Should never list itself as an alt
             expect(ur1Alts).to.not.contain(uniqueRing1);
@@ -259,7 +269,7 @@ describe('materia alt items logic', () => {
         await sheet.load();
         set = new CharacterGearSet(sheet);
     });
-    it('should not list lower level weapons as alts because the materia slots cannot accept higher ilvl materia', () => {
+    it('should allow otherwise suitable weapons when no materia is populated', () => {
         // Blue-eyes
         const lvl80wep = sheet.itemById(40345)!;
         // Gentlemage's Umbrella
@@ -272,7 +282,7 @@ describe('materia alt items logic', () => {
         // Friar Rush
         const lvl70wep2 = sheet.itemById(32645)!;
 
-        const alts70 = set.getAltItemsFor(lvl70wep);
+        const alts70 = set.getAltItemsFor(set.toEquippedItem(lvl70wep));
         expect(alts70).to.contain(lvl80wep);
         expect(alts70).to.contain(lvl80wep2);
         expect(alts70).to.contain(lvl80wep3);
@@ -280,13 +290,82 @@ describe('materia alt items logic', () => {
         expect(alts70).to.not.contain(lvl70wep);
         expect(alts70).to.contain(lvl70wep2);
 
-        const alts80 = set.getAltItemsFor(lvl80wep);
+        const alts80 = set.getAltItemsFor(set.toEquippedItem(lvl80wep));
         // should not contain self
         expect(alts80).to.not.contain(lvl80wep);
         expect(alts80).to.contain(lvl80wep2);
         expect(alts80).to.contain(lvl80wep3);
-        expect(alts80).to.not.contain(lvl70wep);
-        expect(alts80).to.not.contain(lvl70wep2);
+        expect(alts80).to.contain(lvl70wep);
+        expect(alts80).to.contain(lvl70wep2);
+    });
+
+    it('should compare only populated materia against candidate slot capabilities', () => {
+        const template = sheet.allItems.find(item =>
+            item.displayGearSlotName === 'Body' && item.materiaSlots.length >= 4 && item.usableByJob('BLU'))!;
+        const grade8Materia = sheet.allMateria.find(materia => materia.materiaGrade === 8 && materia.isHighGrade)!;
+        const grade7Materia = sheet.allMateria.find(materia => materia.materiaGrade === 7 && !materia.isHighGrade)!;
+        const baseItem = set.toEquippedItem(template);
+        baseItem.melds[0].equippedMateria = grade7Materia;
+        baseItem.melds[1].equippedMateria = grade8Materia;
+        baseItem.melds[2].equippedMateria = grade7Materia;
+
+        const slot = (maxGrade: number, allowsHighGrade: boolean, ilvl: number): MateriaSlot => ({
+            maxGrade,
+            allowsHighGrade,
+            ilvl,
+        });
+        const grade8Slot = slot(grade8Materia.materiaGrade + 1, true, grade8Materia.ilvl);
+        const grade7Slot = slot(grade7Materia.materiaGrade, false, grade8Materia.ilvl);
+        const grade7HighGradeSlot = slot(grade7Materia.materiaGrade, true, grade8Materia.ilvl);
+        const canHostAllMateria = makeItemWithMateriaSlots(template, 99999991, [
+            grade8Slot,
+            grade7Slot,
+            grade7HighGradeSlot,
+        ]);
+        const cannotHostHighGrade = makeItemWithMateriaSlots(template, 99999992, [
+            slot(grade8Materia.materiaGrade + 1, false, grade8Materia.ilvl),
+            grade7Slot,
+            grade7HighGradeSlot,
+        ]);
+        const missingSlot = makeItemWithMateriaSlots(template, 99999993, [grade8Slot, grade7Slot]);
+
+        const allItems = sheet.allItems;
+        const originalLength = allItems.length;
+        allItems.push(canHostAllMateria, cannotHostHighGrade, missingSlot);
+        try {
+            const alternatives = set.getAltItemsFor(baseItem);
+            expect(alternatives).to.contain(canHostAllMateria);
+            expect(alternatives).to.not.contain(cannotHostHighGrade);
+            expect(alternatives).to.not.contain(missingSlot);
+        }
+        finally {
+            allItems.splice(originalLength);
+        }
+    });
+
+    it('should ignore unpopulated base materia slots and their supported grades', () => {
+        const template = sheet.allItems.find(item =>
+            item.displayGearSlotName === 'Body' && item.materiaSlots.length >= 4 && item.usableByJob('BLU'))!;
+        const grade7Materia = sheet.allMateria.find(materia => materia.materiaGrade === 7 && !materia.isHighGrade)!;
+        const baseItem = set.toEquippedItem(template);
+        baseItem.melds[0].equippedMateria = grade7Materia;
+
+        const candidate = makeItemWithMateriaSlots(template, 99999994, [{
+            maxGrade: grade7Materia.materiaGrade,
+            allowsHighGrade: false,
+            ilvl: grade7Materia.ilvl,
+        }]);
+
+        const allItems = sheet.allItems;
+        const originalLength = allItems.length;
+        allItems.push(candidate);
+        try {
+            const alternatives = set.getAltItemsFor(baseItem);
+            expect(alternatives).to.contain(candidate);
+        }
+        finally {
+            allItems.splice(originalLength);
+        }
     });
 
 });

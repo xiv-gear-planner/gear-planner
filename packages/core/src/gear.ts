@@ -1346,17 +1346,17 @@ export class CharacterGearSet {
      *
      * @param thisItem
      */
-    getAltItemsFor(thisItem: GearItem): GearItem[] {
+    getAltItemsFor(thisItem: EquippedItem): GearItem[] {
         // Ignore this for relics - consider them to be incompatible until we can
         // figure out a good way to do this.
-        if (thisItem.isCustomRelic) {
+        if (thisItem.gearItem.isCustomRelic) {
             return [];
         }
         return this.sheet.allItems.filter(otherItem => {
             // Cannot be the same item
-            if (!(otherItem.id !== thisItem.id
+            if (!(otherItem.id !== thisItem.gearItem.id
                 // Must be same slot
-                && otherItem.occGearSlotName === thisItem.occGearSlotName
+                && otherItem.occGearSlotName === thisItem.gearItem.occGearSlotName
                 // Must be better or same stats
                 && this.isSameOrBetterItem(otherItem, thisItem)
                 // Only allow items up to current max level for this job
@@ -1455,12 +1455,10 @@ export class CharacterGearSet {
      * @param candidateItem
      * @param baseItem
      */
-    private isSameOrBetterItem(candidateItem: GearItem, baseItem: GearItem): boolean {
-        // TODO: consider actual materia
-
+    private isSameOrBetterItem(candidateItem: GearItem, baseItem: EquippedItem): boolean {
         // Phase 1: Raw stats
         const candidateStats = candidateItem.stats;
-        const baseStats = baseItem.stats;
+        const baseStats = baseItem.gearItem.stats;
         for (const [statKey, baseValue] of Object.entries(baseStats)) {
             const candidateValue = candidateStats[statKey as RawStatKey] as number;
             // For skill/spell speed, we want an exact match, since allowing extra sks/sps could cause
@@ -1477,33 +1475,31 @@ export class CharacterGearSet {
             }
         }
         // Phase 2: Materia
-        // The logic here is to just check that every materia slot in the base item:
-        // 1. Exists in the candidate item,
-        // 2. is at least the same grade, and
-        // 3. is high grade if the source slot is also high grade
-        for (let index = 0; index < baseItem.materiaSlots.length; index++) {
-            const baseSlot = baseItem.materiaSlots[index];
-            // const baseBestMateria = this.sheet.getBestMateria('determination', baseSlot);
-            if (index in candidateItem.materiaSlots) {
-                const candidateSlot = candidateItem.materiaSlots[index];
-                // const candBestMateria = this.sheet.getBestMateria('determination', baseSlot);
-                // Check that the supported grade is at least the same as the base item
-                const baseMaxGrade = Math.min(baseSlot.maxGrade, this.getMaxGradeForIlvl(baseSlot.ilvl));
-                const candMaxGrade = Math.min(candidateSlot.maxGrade, this.getMaxGradeForIlvl(candidateSlot.ilvl));
-                if (candMaxGrade < baseMaxGrade) {
-                    return false;
-                }
-                else if (baseSlot.allowsHighGrade && !candidateSlot.allowsHighGrade) {
-                    // Also check that if the base item allows high grade, that the candidate also does.
-                    // Without this, an 11 would be considered an acceptable substitute to a 10, despite the fact that
-                    // grade 11 materia are better than grade 10 materia.
-                    return false;
-                }
-            }
-            else {
-                // Not enough slots
+        // Only the materia actually populated on the base item need to fit in the candidate's slots.
+        // e.g. if we have a g8 and two g7 equipped, then we need to have a g8 or higher large slot, and two g7+ small slots,
+        // even if the original item had more materia slots, had small materia in large slots, could have supported g10 or g12, etc.
+        const equippedMateria = baseItem.melds
+            .map(meld => meld.equippedMateria)
+            .filter(materia => materia !== null);
+        // Fail-fast - don't bother with the more in-depth comparison if the candidate doesn't have enough slots to fit
+        // all of the materia equipped on the base item.
+        if (candidateItem.materiaSlots.length < equippedMateria.length) {
+            return false;
+        }
+        // Sort the materia such that the most demanding materia are first
+        // We don't care about the grade of materia
+        equippedMateria.sort((left, right) => (right.isHighGrade ? 1 : 0) - (left.isHighGrade ? 1 : 0));
+        // Gear lists high grade slots first, so traverse from the end to fill the most restrictive slots first.
+        const availableCandidateSlots = [...candidateItem.materiaSlots].reverse();
+        for (const materia of equippedMateria) {
+            // Find first (actually last, because we reversed it) slot that can hold this materia
+            const slotIndex = availableCandidateSlots.findIndex(slot => isMateriaAllowed(materia, slot));
+            if (slotIndex < 0) {
+                // If not found, not a valid alt item
                 return false;
             }
+            // If found, remove it from the list
+            availableCandidateSlots.splice(slotIndex, 1);
         }
 
         return true;
