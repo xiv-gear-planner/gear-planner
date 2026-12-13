@@ -1450,6 +1450,8 @@ export class CharacterGearSet {
      *
      * In order to be true, every stat must be identical or greater.
      *
+     * This method assumes that baseItem is not a custom relic.
+     *
      * @param candidateItem
      * @param baseItem
      */
