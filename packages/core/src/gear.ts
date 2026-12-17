@@ -1,4 +1,5 @@
 import {
+    ALL_COMBAT_SUB_STATS,
     ALL_SUB_STATS,
     bluWdfromInt,
     DEFAULT_MATERIA_ACCEPTABLE_OVERCAP_LOSS,
@@ -51,6 +52,74 @@ const ALL_ITEM_BONUS_STATS = [...COMBAT_MAIN_STATS, ...ALL_SUB_STATS];
 
 export function nonEmptyRelicStats(stats: RelicStats | undefined): boolean {
     return (stats && !Object.values(stats).every(val => !val)) ?? false;
+}
+
+function customRelicCouldMatchStats(candidateItem: GearItem, baseStats: RawStats): boolean {
+    const relicModel = candidateItem.relicStatModel;
+    if (!relicModel) {
+        return false;
+    }
+
+    const candidateStats = candidateItem.stats;
+    const equippedCandidate = new EquippedItem(candidateItem);
+    const allocationMeetsBaseStats = (relicStats: RelicStats): boolean => {
+        for (const [statKey, baseValue] of Object.entries(baseStats)) {
+            const stat = statKey as RawStatKey;
+            const relicValue = relicStats[stat as keyof RelicStats] ?? 0;
+            const candidateValue = candidateStats[stat] + relicValue;
+            if (stat === 'skillspeed' || stat === 'spellspeed' || stat === 'gearHaste') {
+                if (candidateValue !== baseValue) {
+                    return false;
+                }
+            }
+            else if (candidateValue < baseValue) {
+                return false;
+            }
+        }
+
+        equippedCandidate.relicStats = relicStats;
+        return relicModel.validate(equippedCandidate).length === 0;
+    };
+
+    if (relicModel.type === 'ewrelic') {
+        const allocation: RelicStats = {};
+        const canAllocate = (statIndex: number, largeCount: number, smallCount: number): boolean => {
+            if (statIndex >= ALL_COMBAT_SUB_STATS.length) {
+                return allocationMeetsBaseStats(allocation);
+            }
+
+            const stat = ALL_COMBAT_SUB_STATS[statIndex];
+            delete allocation[stat];
+            if (canAllocate(statIndex + 1, largeCount, smallCount)) {
+                return true;
+            }
+            if (largeCount < relicModel.numLarge) {
+                allocation[stat] = relicModel.largeValue;
+                if (canAllocate(statIndex + 1, largeCount + 1, smallCount)) {
+                    return true;
+                }
+            }
+            if (smallCount < relicModel.numSmall) {
+                allocation[stat] = relicModel.smallValue;
+                if (canAllocate(statIndex + 1, largeCount, smallCount + 1)) {
+                    return true;
+                }
+            }
+            delete allocation[stat];
+            return false;
+        };
+
+        return canAllocate(0, 0, 0);
+    }
+
+    const allocation: RelicStats = {};
+    for (const stat of ALL_COMBAT_SUB_STATS) {
+        const required = (baseStats[stat] ?? 0) - (candidateStats[stat] ?? 0);
+        if (required > 0) {
+            allocation[stat] = required;
+        }
+    }
+    return allocationMeetsBaseStats(allocation);
 }
 
 export class RelicStatMemory {
@@ -1457,8 +1526,16 @@ export class CharacterGearSet {
      */
     private isSameOrBetterItem(candidateItem: GearItem, baseItem: EquippedItem): boolean {
         // Phase 1: Raw stats
+        const baseGearItem = baseItem.gearItem;
+        const baseStats = baseGearItem.stats;
         const candidateStats = candidateItem.stats;
-        const baseStats = baseItem.gearItem.stats;
+        if (candidateItem.displayGearSlotName === 'Weapon' && baseGearItem.displayGearSlotName === 'Weapon'
+            && (candidateStats.wdPhys < baseStats.wdPhys || candidateStats.wdMag < baseStats.wdMag)) {
+            return false;
+        }
+        if (candidateItem.isCustomRelic) {
+            return customRelicCouldMatchStats(candidateItem, baseStats);
+        }
         for (const [statKey, baseValue] of Object.entries(baseStats)) {
             const candidateValue = candidateStats[statKey as RawStatKey] as number;
             // For skill/spell speed, we want an exact match, since allowing extra sks/sps could cause
