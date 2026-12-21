@@ -10,7 +10,7 @@ import {
     RawStats,
     RelicStatModel,
     RelicStats,
-    Substat,
+    Substat
 } from "@xivgear/xivmath/geartypes";
 
 const ALL_ITEM_BONUS_STATS = [...COMBAT_MAIN_STATS, ...ALL_SUB_STATS];
@@ -30,7 +30,7 @@ function makeItemWithStats(template: GearItem, id: number, stats: RawStats): Gea
     Object.defineProperty(item, 'stats', {
         value: stats,
         writable: true,
-        configurable: true
+        configurable: true,
     });
     return item;
 }
@@ -430,7 +430,7 @@ describe('materia alt items logic', () => {
         const baseStats = new RawStats({
             crit: 150,
             dhit: 120,
-            determination: 100
+            determination: 100,
         });
         const baseItem = set.toEquippedItem(makeItemWithStats(template, 99999980, baseStats));
         let allocationUsed: RelicStats | undefined;
@@ -525,8 +525,8 @@ describe('SGE custom relic alternate comparisons', () => {
         set = new CharacterGearSet(sheet);
         weapon = sheet.itemById(49500)!;
         customRelic = sheet.itemById(51018)!;
-        const findMateria = (stat: MateriaSubstat) => sheet.allMateria.find(materia =>
-                materia.primaryStat === stat
+        const findMateria = (stat: MateriaSubstat) => sheet.allMateria.find(
+            materia => materia.primaryStat === stat
                 && materia.primaryStatValue === 54
                 && weapon.materiaSlots.some(slot =>
                     materia.ilvl <= slot.ilvl
