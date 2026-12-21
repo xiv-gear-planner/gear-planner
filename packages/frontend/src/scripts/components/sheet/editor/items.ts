@@ -1529,7 +1529,11 @@ export class GearItemsViewTable extends CustomTable<GearSlotItem> {
                     slotId: slotId,
                     // alts: sheet.getAltItemsFor(equippedItem)
                 };
-                const alts: ReturnType<typeof gearSet.getAltItemsFor> = gearSet.getAltItemsFor(gearSet.toEquippedItem(equippedItem));
+                const currentEquipment = gearSet.equipment[slotId];
+                const altBase = currentEquipment?.gearItem === equippedItem
+                    ? currentEquipment
+                    : gearSet.toEquippedItem(equippedItem);
+                const alts: ReturnType<typeof gearSet.getAltItemsFor> = gearSet.getAltItemsFor(altBase);
                 data.push(new GearViewHeaderSpec(equippedItem, slot, alts, sheet));
                 data.push(item);
                 if (!equippedItem.isCustomRelic) {

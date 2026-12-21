@@ -2,17 +2,17 @@ import {
     ALL_COMBAT_SUB_STATS,
     ALL_SUB_STATS,
     bluWdfromInt,
+    COMBAT_FAKE_MAIN_STATS,
+    COMBAT_MAIN_STATS,
+    COMBAT_SPECIAL_SUB_STATS,
     DEFAULT_MATERIA_ACCEPTABLE_OVERCAP_LOSS,
     EMPTY_STATS,
-    COMBAT_FAKE_MAIN_STATS,
     getLevelStats,
     getRaceStats,
     JobName,
-    COMBAT_MAIN_STATS,
     MateriaSubstat,
     NORMAL_GCD,
-    RaceName,
-    COMBAT_SPECIAL_SUB_STATS
+    RaceName
 } from "@xivgear/xivmath/xivconstants";
 import {
     cloneEquipmentSet,
@@ -54,18 +54,38 @@ export function nonEmptyRelicStats(stats: RelicStats | undefined): boolean {
     return (stats && !Object.values(stats).every(val => !val)) ?? false;
 }
 
-function customRelicCouldMatchStats(candidateItem: GearItem, baseStats: RawStats): boolean {
+/**
+ * Check whether the candidate relic can allocate stats that match or exceed the base item's stats.
+ * The gear item's stats are its fixed stats; the relic allocation is added to them separately.
+ */
+function customRelicCouldMatchStats(
+    candidateItem: GearItem,
+    baseStats: RawStats,
+    isStatRelevant: (stat: RawStatKey) => boolean
+): boolean {
     const relicModel = candidateItem.relicStatModel;
     if (!relicModel) {
         return false;
     }
 
+    // Relic allocations only apply to relevant combat substats that this model allows.
+    const combatSubstats = new Set<RawStatKey>(ALL_COMBAT_SUB_STATS);
+    const relevantStats = new Set<RawStatKey>(ALL_COMBAT_SUB_STATS.filter(stat => isStatRelevant(stat)));
+    const allocatableStats = ALL_COMBAT_SUB_STATS.filter(stat =>
+        relevantStats.has(stat) && !relicModel.excludedStats.includes(stat)
+    );
     const candidateStats = candidateItem.stats;
     const equippedCandidate = new EquippedItem(candidateItem);
     const allocationMeetsBaseStats = (relicStats: RelicStats): boolean => {
+        // Check resulting stats first, before asking the model to validate the allocation.
+        // Irrelevant combat substats do not affect whether the relic is an alternative.
         for (const [statKey, baseValue] of Object.entries(baseStats)) {
             const stat = statKey as RawStatKey;
+            if (combatSubstats.has(stat) && !relevantStats.has(stat)) {
+                continue;
+            }
             const relicValue = relicStats[stat as keyof RelicStats] ?? 0;
+            // Candidate base stats are zero in all currently-known cases, but consider this just in case for future-proofing.
             const candidateValue = candidateStats[stat] + relicValue;
             if (stat === 'skillspeed' || stat === 'spellspeed' || stat === 'gearHaste') {
                 if (candidateValue !== baseValue) {
@@ -77,49 +97,81 @@ function customRelicCouldMatchStats(candidateItem: GearItem, baseStats: RawStats
             }
         }
 
+        // Reuse the model's validation for stat caps, excluded stats, and allocation limits.
         equippedCandidate.relicStats = relicStats;
         return relicModel.validate(equippedCandidate).length === 0;
     };
 
-    if (relicModel.type === 'ewrelic') {
-        const allocation: RelicStats = {};
-        const canAllocate = (statIndex: number, largeCount: number, smallCount: number): boolean => {
-            if (statIndex >= ALL_COMBAT_SUB_STATS.length) {
-                return allocationMeetsBaseStats(allocation);
+    switch (relicModel.type) {
+        case "ewrelic": {
+            // Try to fit stats into the "small" substats first. We can upgrade it later.
+            const allocation: RelicStats = {};
+            const statsNeedingSmall: (typeof ALL_COMBAT_SUB_STATS[number])[] = [];
+            let largeCount = 0;
+            for (const stat of allocatableStats) {
+                const required = (baseStats[stat] ?? 0) - (candidateStats[stat] ?? 0);
+                if (required <= 0) {
+                    continue;
+                }
+
+                if (required <= relicModel.smallValue) {
+                    allocation[stat] = relicModel.smallValue;
+                    statsNeedingSmall.push(stat);
+                }
+                else if (required <= relicModel.largeValue) {
+                    allocation[stat] = relicModel.largeValue;
+                    largeCount++;
+                }
+                else {
+                    // This stat needs more than a large relic allocation can provide.
+                    return false;
+                }
             }
 
-            const stat = ALL_COMBAT_SUB_STATS[statIndex];
-            delete allocation[stat];
-            if (canAllocate(statIndex + 1, largeCount, smallCount)) {
-                return true;
+            // If we require too many larges, we can't make it work
+            if (largeCount > relicModel.numLarge) {
+                return false;
             }
-            if (largeCount < relicModel.numLarge) {
+
+            // Any large slots left after required large stats can cover stats that otherwise need small allocations.
+            const smallStatsToUpgrade = Math.max(0, statsNeedingSmall.length - relicModel.numSmall);
+            if (smallStatsToUpgrade > relicModel.numLarge - largeCount) {
+                return false;
+            }
+            // Only promote stats that can use a large value without breaking exact speed or the model's stat caps.
+            const statsUpgradeableToLarge = statsNeedingSmall.filter(stat => {
+                if (stat === 'skillspeed' || stat === 'spellspeed') {
+                    return false;
+                }
+                const statCap = candidateItem.unsyncedVersion.statCaps[stat];
+                return !statCap || relicModel.largeValue <= statCap;
+            });
+            if (smallStatsToUpgrade > statsUpgradeableToLarge.length) {
+                // There are not enough eligible small stats to fill the remaining large slots.
+                return false;
+            }
+            for (const stat of statsUpgradeableToLarge.slice(0, smallStatsToUpgrade)) {
                 allocation[stat] = relicModel.largeValue;
-                if (canAllocate(statIndex + 1, largeCount + 1, smallCount)) {
-                    return true;
-                }
             }
-            if (smallCount < relicModel.numSmall) {
-                allocation[stat] = relicModel.smallValue;
-                if (canAllocate(statIndex + 1, largeCount, smallCount + 1)) {
-                    return true;
-                }
-            }
-            delete allocation[stat];
-            return false;
-        };
-
-        return canAllocate(0, 0, 0);
-    }
-
-    const allocation: RelicStats = {};
-    for (const stat of ALL_COMBAT_SUB_STATS) {
-        const required = (baseStats[stat] ?? 0) - (candidateStats[stat] ?? 0);
-        if (required > 0) {
-            allocation[stat] = required;
+            return allocationMeetsBaseStats(allocation);
         }
+        case "customrelic": {
+            // The smallest increase that reaches the base stats uses the least of the relic's total budget.
+            const allocation: RelicStats = {};
+            for (const stat of allocatableStats) {
+                // Base stats are generally zero for all relevant stats on a relic item, but account for fixed stats.
+                const required = (baseStats[stat] ?? 0) - (candidateStats[stat] ?? 0);
+                if (required > 0) {
+                    allocation[stat] = required;
+                }
+            }
+            return allocationMeetsBaseStats(allocation);
+        }
+        case "unknown":
+            console.warn(`Unknown relic type, cannot determine if stats could match (item ${candidateItem.id}:${candidateItem.name})`);
+            return false;
     }
-    return allocationMeetsBaseStats(allocation);
+
 }
 
 export class RelicStatMemory {
@@ -1017,7 +1069,7 @@ export class CharacterGearSet {
         let meldedStatValue = baseStatValue;
         let smallestMateria = 999999;
         const materiaEffective = materiaOverride === undefined ? equip.melds.map(meld => meld.equippedMateria) : materiaOverride;
-        const materiaList = materiaEffective.filter(item => item !== null);
+        const materiaList = materiaEffective.filter(item => item !== null && item !== undefined);
         for (const materia of materiaList) {
             const materiaStatValue = materia.stats[stat];
             if (materiaStatValue > 0) {
@@ -1422,6 +1474,10 @@ export class CharacterGearSet {
             return [];
         }
         return this.sheet.allItems.filter(otherItem => {
+            // Static relic-rarity items have neither editable stats nor materia slots to compare.
+            if (otherItem.rarity === 4 && !otherItem.isCustomRelic && otherItem.materiaSlots.length === 0) {
+                return false;
+            }
             // Cannot be the same item
             if (!(otherItem.id !== thisItem.gearItem.id
                 // Must be same slot
@@ -1534,7 +1590,12 @@ export class CharacterGearSet {
             return false;
         }
         if (candidateItem.isCustomRelic) {
-            return customRelicCouldMatchStats(candidateItem, baseStats);
+            // Compare against the base item's effective stats so its equipped materia contributes to the target.
+            const effectiveBaseStats = new RawStats();
+            for (const stat of Object.keys(baseStats) as RawStatKey[]) {
+                effectiveBaseStats[stat] = this.getEquipStatDetail(baseItem, stat).effectiveAmount;
+            }
+            return customRelicCouldMatchStats(candidateItem, effectiveBaseStats, stat => this.isStatRelevant(stat));
         }
         for (const [statKey, baseValue] of Object.entries(baseStats)) {
             const candidateValue = candidateStats[statKey as RawStatKey] as number;
