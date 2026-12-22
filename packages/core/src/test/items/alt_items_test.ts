@@ -1,9 +1,75 @@
 import {GearPlanSheet, HEADLESS_SHEET_PROVIDER} from "../../sheet";
 import {CharacterGearSet} from "../../gear";
 import {expect} from "chai";
-import {ALL_SUB_STATS, COMBAT_MAIN_STATS} from "@xivgear/xivmath/xivconstants";
+import {ALL_SUB_STATS, COMBAT_MAIN_STATS, MateriaSubstat} from "@xivgear/xivmath/xivconstants";
+import {
+    EquippedItem,
+    GearItem,
+    Materia,
+    MateriaSlot,
+    RawStats,
+    RelicStatModel,
+    RelicStats,
+    Substat
+} from "@xivgear/xivmath/geartypes";
 
 const ALL_ITEM_BONUS_STATS = [...COMBAT_MAIN_STATS, ...ALL_SUB_STATS];
+
+// helper for creating fake items with specific materia slots
+function makeItemWithMateriaSlots(template: GearItem, id: number, materiaSlots: MateriaSlot[]): GearItem {
+    // Just inherit everything
+    const item = Object.create(template) as GearItem;
+    item.id = id;
+    item.materiaSlots = materiaSlots;
+    return item;
+}
+
+function makeItemWithStats(template: GearItem, id: number, stats: RawStats): GearItem {
+    const item = Object.create(template) as GearItem;
+    item.id = id;
+    Object.defineProperty(item, 'stats', {
+        value: stats,
+        writable: true,
+        configurable: true,
+    });
+    return item;
+}
+
+function makeEwRelicModel(
+    numLarge: number,
+    numSmall: number,
+    excludedStats: Substat[] = [],
+    onValidate?: (stats: RelicStats) => void
+): RelicStatModel {
+    return {
+        type: 'ewrelic',
+        largeValue: 200,
+        smallValue: 140,
+        numLarge,
+        numSmall,
+        excludedStats,
+        validate(item: EquippedItem): [] {
+            onValidate?.(item.relicStats ?? {});
+            return [];
+        },
+    };
+}
+
+function makeCustomRelicCandidate(
+    template: GearItem,
+    id: number,
+    stats: RawStats,
+    relicStatModel: RelicStatModel
+): GearItem {
+    const item = makeItemWithStats(template, id, stats);
+    item.isCustomRelic = true;
+    item.materiaSlots = [];
+    item.relicStatModel = relicStatModel;
+    const unsyncedVersion = Object.create(template) as GearItem;
+    unsyncedVersion.statCaps = {};
+    item.unsyncedVersion = unsyncedVersion;
+    return item;
+}
 
 describe('alt items logic', () => {
     let sheet: GearPlanSheet;
@@ -29,11 +95,11 @@ describe('alt items logic', () => {
             setA.setEquip('RingLeft', uniqueRing1);
             setA.setEquip('RingRight', nonUniqueRing);
 
-            const ur1Alts = setA.getAltItemsFor(uniqueRing1);
+            const ur1Alts = setA.getAltItemsFor(setA.toEquippedItem(uniqueRing1));
             // This isn't actually equipped, but that doesn't matter
-            const ur2Alts = setA.getAltItemsFor(uniqueRing2);
-            const nuAlts = setA.getAltItemsFor(nonUniqueRing);
-            const wepAlts = setA.getAltItemsFor(i300WEP);
+            const ur2Alts = setA.getAltItemsFor(setA.toEquippedItem(uniqueRing2));
+            const nuAlts = setA.getAltItemsFor(setA.toEquippedItem(nonUniqueRing));
+            const wepAlts = setA.getAltItemsFor(setA.toEquippedItem(i300WEP));
 
             // Should never list itself as an alt
             expect(ur1Alts).to.not.contain(uniqueRing1);
@@ -259,7 +325,7 @@ describe('materia alt items logic', () => {
         await sheet.load();
         set = new CharacterGearSet(sheet);
     });
-    it('should not list lower level weapons as alts because the materia slots cannot accept higher ilvl materia', () => {
+    it('should allow otherwise suitable weapons when no materia is populated', () => {
         // Blue-eyes
         const lvl80wep = sheet.itemById(40345)!;
         // Gentlemage's Umbrella
@@ -272,7 +338,7 @@ describe('materia alt items logic', () => {
         // Friar Rush
         const lvl70wep2 = sheet.itemById(32645)!;
 
-        const alts70 = set.getAltItemsFor(lvl70wep);
+        const alts70 = set.getAltItemsFor(set.toEquippedItem(lvl70wep));
         expect(alts70).to.contain(lvl80wep);
         expect(alts70).to.contain(lvl80wep2);
         expect(alts70).to.contain(lvl80wep3);
@@ -280,13 +346,240 @@ describe('materia alt items logic', () => {
         expect(alts70).to.not.contain(lvl70wep);
         expect(alts70).to.contain(lvl70wep2);
 
-        const alts80 = set.getAltItemsFor(lvl80wep);
+        const alts80 = set.getAltItemsFor(set.toEquippedItem(lvl80wep));
         // should not contain self
         expect(alts80).to.not.contain(lvl80wep);
         expect(alts80).to.contain(lvl80wep2);
         expect(alts80).to.contain(lvl80wep3);
-        expect(alts80).to.not.contain(lvl70wep);
-        expect(alts80).to.not.contain(lvl70wep2);
+        expect(alts80).to.contain(lvl70wep);
+        expect(alts80).to.contain(lvl70wep2);
     });
 
+    it('should compare only populated materia against candidate slot capabilities', () => {
+        const template = sheet.allItems.find(item =>
+            item.displayGearSlotName === 'Body' && item.materiaSlots.length >= 4 && item.usableByJob('BLU'))!;
+        const grade8Materia = sheet.allMateria.find(materia => materia.materiaGrade === 8 && materia.isHighGrade)!;
+        const grade7Materia = sheet.allMateria.find(materia => materia.materiaGrade === 7 && !materia.isHighGrade)!;
+        const baseItem = set.toEquippedItem(template);
+        baseItem.melds[0].equippedMateria = grade7Materia;
+        baseItem.melds[1].equippedMateria = grade8Materia;
+        baseItem.melds[2].equippedMateria = grade7Materia;
+
+        const slot = (maxGrade: number, allowsHighGrade: boolean, ilvl: number): MateriaSlot => ({
+            maxGrade,
+            allowsHighGrade,
+            ilvl,
+        });
+        const grade8Slot = slot(grade8Materia.materiaGrade + 1, true, grade8Materia.ilvl);
+        const grade7Slot = slot(grade7Materia.materiaGrade, false, grade8Materia.ilvl);
+        const grade7HighGradeSlot = slot(grade7Materia.materiaGrade, true, grade8Materia.ilvl);
+        const canHostAllMateria = makeItemWithMateriaSlots(template, 99999991, [
+            grade8Slot,
+            grade7Slot,
+            grade7HighGradeSlot,
+        ]);
+        const cannotHostHighGrade = makeItemWithMateriaSlots(template, 99999992, [
+            slot(grade8Materia.materiaGrade + 1, false, grade8Materia.ilvl),
+            grade7Slot,
+            grade7HighGradeSlot,
+        ]);
+        const missingSlot = makeItemWithMateriaSlots(template, 99999993, [grade8Slot, grade7Slot]);
+
+        const allItems = sheet.allItems;
+        const originalLength = allItems.length;
+        allItems.push(canHostAllMateria, cannotHostHighGrade, missingSlot);
+        try {
+            const alternatives = set.getAltItemsFor(baseItem);
+            expect(alternatives).to.contain(canHostAllMateria);
+            expect(alternatives).to.not.contain(cannotHostHighGrade);
+            expect(alternatives).to.not.contain(missingSlot);
+        }
+        finally {
+            allItems.splice(originalLength);
+        }
+    });
+
+    it('should ignore unpopulated base materia slots and their supported grades', () => {
+        const template = sheet.allItems.find(item =>
+            item.displayGearSlotName === 'Body' && item.materiaSlots.length >= 4 && item.usableByJob('BLU'))!;
+        const grade7Materia = sheet.allMateria.find(materia => materia.materiaGrade === 7 && !materia.isHighGrade)!;
+        const baseItem = set.toEquippedItem(template);
+        baseItem.melds[0].equippedMateria = grade7Materia;
+
+        const candidate = makeItemWithMateriaSlots(template, 99999994, [{
+            maxGrade: grade7Materia.materiaGrade,
+            allowsHighGrade: false,
+            ilvl: grade7Materia.ilvl,
+        }]);
+
+        const allItems = sheet.allItems;
+        const originalLength = allItems.length;
+        allItems.push(candidate);
+        try {
+            const alternatives = set.getAltItemsFor(baseItem);
+            expect(alternatives).to.contain(candidate);
+        }
+        finally {
+            allItems.splice(originalLength);
+        }
+    });
+
+    it('should fit Endwalker relic stats into small values first and use spare large values as needed', () => {
+        const template = sheet.allItems.find(item =>
+            item.displayGearSlotName === 'Body' && item.usableByJob('BLU'))!;
+        const baseStats = new RawStats({
+            crit: 150,
+            dhit: 120,
+            determination: 100,
+        });
+        const baseItem = set.toEquippedItem(makeItemWithStats(template, 99999980, baseStats));
+        let allocationUsed: RelicStats | undefined;
+        const validCandidate = makeCustomRelicCandidate(
+            template,
+            99999981,
+            new RawStats(),
+            makeEwRelicModel(2, 1, [], stats => allocationUsed = {...stats})
+        );
+        const insufficientLargeSlots = makeCustomRelicCandidate(
+            template,
+            99999982,
+            new RawStats(),
+            makeEwRelicModel(1, 1)
+        );
+
+        const allItems = sheet.allItems;
+        const originalLength = allItems.length;
+        allItems.push(validCandidate, insufficientLargeSlots);
+        try {
+            const alternatives = set.getAltItemsFor(baseItem);
+            expect(alternatives).to.contain(validCandidate);
+            expect(alternatives).to.not.contain(insufficientLargeSlots);
+            expect(Object.values(allocationUsed!).filter(value => value === 200)).to.have.length(2);
+            expect(Object.values(allocationUsed!).filter(value => value === 140)).to.have.length(1);
+        }
+        finally {
+            allItems.splice(originalLength);
+        }
+    });
+
+    it('should exclude unavailable relic stats and ignore stats irrelevant to the job', () => {
+        const template = sheet.allItems.find(item =>
+            item.displayGearSlotName === 'Body' && item.usableByJob('BLU'))!;
+        expect(set.isStatRelevant('crit')).to.be.true;
+        expect(set.isStatRelevant('piety')).to.be.false;
+
+        const critBase = set.toEquippedItem(makeItemWithStats(
+            template,
+            99999983,
+            new RawStats({crit: 150})
+        ));
+        const pietyBase = set.toEquippedItem(makeItemWithStats(
+            template,
+            99999984,
+            new RawStats({piety: 150})
+        ));
+        const candidateStats = new RawStats();
+        const availableStatCandidate = makeCustomRelicCandidate(
+            template,
+            99999985,
+            candidateStats,
+            makeEwRelicModel(2, 1)
+        );
+        const excludedCritCandidate = makeCustomRelicCandidate(
+            template,
+            99999986,
+            new RawStats(),
+            makeEwRelicModel(2, 1, ['crit'])
+        );
+
+        const allItems = sheet.allItems;
+        const originalLength = allItems.length;
+        allItems.push(availableStatCandidate, excludedCritCandidate);
+        try {
+            const critAlternatives = set.getAltItemsFor(critBase);
+            expect(critAlternatives).to.contain(availableStatCandidate);
+            expect(critAlternatives).to.not.contain(excludedCritCandidate);
+
+            const pietyAlternatives = set.getAltItemsFor(pietyBase);
+            expect(pietyAlternatives).to.contain(availableStatCandidate);
+        }
+        finally {
+            allItems.splice(originalLength);
+        }
+    });
+
+});
+
+describe('SGE custom relic alternate comparisons', () => {
+    let sheet: GearPlanSheet;
+    let set: CharacterGearSet;
+    let weapon: GearItem;
+    let customRelic: GearItem;
+    let pietyMateria: Materia;
+    let spellspeedMateria: Materia;
+    let directHitMateria: Materia;
+
+    before(async () => {
+        sheet = HEADLESS_SHEET_PROVIDER.fromScratch(undefined, 'SGE Relic Alts Test', 'SGE', 100, undefined, false);
+        await sheet.load();
+        set = new CharacterGearSet(sheet);
+        weapon = sheet.itemById(49500)!;
+        customRelic = sheet.itemById(51018)!;
+        const findMateria = (stat: MateriaSubstat) => sheet.allMateria.find(
+            materia => materia.primaryStat === stat
+                && materia.primaryStatValue === 54
+                && weapon.materiaSlots.some(slot =>
+                    materia.ilvl <= slot.ilvl
+                    && materia.materiaGrade <= slot.maxGrade
+                    && (!materia.isHighGrade || slot.allowsHighGrade)
+                )
+        )!;
+        pietyMateria = findMateria('piety');
+        spellspeedMateria = findMateria('spellspeed');
+        directHitMateria = findMateria('dhit');
+    });
+
+    function alternativesWithMateria(materia: Materia, count: number): GearItem[] {
+        const baseItem = set.toEquippedItem(weapon);
+        for (let index = 0; index < count; index++) {
+            baseItem.melds[index].equippedMateria = materia;
+        }
+        return set.getAltItemsFor(baseItem);
+    }
+
+    it('should include the custom relic for zero, one, or two piety materia', () => {
+        // When we have materia granting a total of 0, 54, or 108 piety, the relic whose small substat can be 108
+        // would be considered an alt.
+        expect(weapon.id).to.equal(49500);
+        expect(customRelic.id).to.equal(51018);
+        expect(customRelic.isCustomRelic).to.be.true;
+        expect(weapon.materiaSlots.length).to.be.at.least(2);
+
+        for (const count of [0, 1, 2]) {
+            expect(alternativesWithMateria(pietyMateria, count), `with ${count} piety materia`)
+                .to.contain(customRelic);
+        }
+    });
+
+    it('should include the custom relic only when two spell speed materia match its small stat', () => {
+        // Equipping no materia is fine
+        expect(alternativesWithMateria(spellspeedMateria, 0)).to.contain(customRelic);
+        // Equipping one materia isn't, because the relic can give us only 0, 108, or a full substat worth of spell speed.
+        // For SpS/SkS, we have to match exactly for it to be considered an alt.
+        expect(alternativesWithMateria(spellspeedMateria, 1)).not.to.contain(customRelic);
+        // Equipping two materia is fine, because 108 is a possible value that the relic can give us.
+        expect(alternativesWithMateria(spellspeedMateria, 2)).to.contain(customRelic);
+    });
+
+    it('should not include the custom relic when we equip one spell speed and one direct hit materia', () => {
+        // Since this gives us four substats, there's no way the relic can meet these
+
+        const baseItem = set.toEquippedItem(weapon);
+        baseItem.melds[0].equippedMateria = spellspeedMateria;
+        baseItem.melds[1].equippedMateria = directHitMateria;
+
+        expect(set.getEquipStatDetail(baseItem, 'spellspeed').effectiveAmount).to.equal(54);
+        expect(set.getEquipStatDetail(baseItem, 'dhit').effectiveAmount).to.equal(54);
+        expect(set.getAltItemsFor(baseItem)).not.to.contain(customRelic);
+    });
 });
