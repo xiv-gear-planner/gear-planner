@@ -1,5 +1,6 @@
 const HtmlWebpackPlugin = require("html-webpack-plugin");
 const NodePolyfillPlugin = require('node-polyfill-webpack-plugin');
+const PreloadWebpackPlugin = require('@vue/preload-webpack-plugin');
 const path = require("path");
 const TsconfigPathsPlugin = require("tsconfig-paths-webpack-plugin");
 module.exports = (env, argv) => {
@@ -65,6 +66,13 @@ module.exports = (env, argv) => {
                 scriptLoading: 'module'
             }),
             new NodePolyfillPlugin(),
+            new PreloadWebpackPlugin({
+                rel: 'preload',
+                as: 'script',
+                // Don't preload privacy policy, the WebWorker code (intentionally delayed due to it not needing to be
+                // loaded immediately), and source maps.
+                fileBlacklist: [/privacy/, /\.map/, /worker_main/]
+            }),
         ],
         resolve: {
             extensions: ['.ts', '.js'],
